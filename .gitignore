@@ -10,17 +10,21 @@ venv/
 
 # Django
 db.sqlite3
+*.sqlite3
+*.sqlite3.*
 media/
 staticfiles/
 *.log
 
 # Environment variables
 .env
-.env.local
+.env.*
+!.env.example
 
 # Tests
 .pytest_cache/
 .coverage
+coverage.xml
 htmlcov/
 
 # Ruff and type checking
