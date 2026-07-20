@@ -1,6 +1,56 @@
 # SecFlow
 
-Backend-проект на Python 3.13, Django 5.2 и Django REST Framework.
+Backend-проект на Python 3.13, Django 5.2, Django REST Framework,
+PostgreSQL, Redis и Celery.
+
+## Запуск через Docker Compose
+
+Docker Compose автоматически читает переменные из локального файла `.env`, если
+он существует. В качестве шаблона используйте `.env.example`; настоящий `.env`
+не должен попадать в Git.
+
+Собрать образы и запустить сервисы:
+
+```powershell
+docker compose build
+docker compose up -d
+docker compose ps
+```
+
+Применить миграции и проверить Django:
+
+```powershell
+docker compose exec web python manage.py migrate
+docker compose exec web python manage.py check
+```
+
+Запустить тесты:
+
+```powershell
+docker compose exec web pytest
+```
+
+Просмотреть логи:
+
+```powershell
+docker compose logs -f web
+docker compose logs -f celery
+```
+
+Остановить сервисы:
+
+```powershell
+docker compose down
+```
+
+Остановить сервисы и удалить именованные volumes вместе с данными PostgreSQL и
+Redis:
+
+```powershell
+docker compose down -v
+```
+
+> `docker compose down -v` безвозвратно удаляет локальные данные PostgreSQL.
 
 ## Локальный запуск (Windows PowerShell)
 
@@ -16,10 +66,14 @@ Backend-проект на Python 3.13, Django 5.2 и Django REST Framework.
 python -m pip install -r requirements/local.txt
 ```
 
-Создать и применить миграции:
+Перед локальным запуском задайте переменные PostgreSQL из `.env.example` и
+убедитесь, что PostgreSQL доступен. При запуске вне Docker замените
+`POSTGRES_HOST=db` на `POSTGRES_HOST=localhost`. SQLite как fallback не
+используется.
+
+Применить существующие миграции:
 
 ```powershell
-python manage.py makemigrations users
 python manage.py migrate
 ```
 
