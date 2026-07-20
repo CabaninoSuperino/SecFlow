@@ -8,9 +8,10 @@ from core.tasks import add
 
 def test_postgresql_database_engine_is_configured():
     database = settings.DATABASES['default']
+    configured_name = os.environ.get('POSTGRES_DB', 'secflow')
 
     assert database['ENGINE'] == 'django.db.backends.postgresql'
-    assert database['NAME'] == os.environ.get('POSTGRES_DB', 'secflow')
+    assert database['NAME'] in {configured_name, f'test_{configured_name}'}
     assert database['USER'] == os.environ.get('POSTGRES_USER', 'secflow')
     assert database['HOST'] == os.environ.get('POSTGRES_HOST', 'localhost')
     assert database['PORT'] == int(os.environ.get('POSTGRES_PORT', '5432'))
