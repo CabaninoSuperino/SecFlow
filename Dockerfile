@@ -10,7 +10,8 @@ RUN python -m pip install --no-cache-dir -r requirements/local.txt
 
 RUN addgroup --system django \
     && adduser --system --ingroup django django \
-    && chown django:django /app
+    && mkdir -p /app/media \
+    && chown django:django /app /app/media
 
 COPY --chown=django:django . .
 

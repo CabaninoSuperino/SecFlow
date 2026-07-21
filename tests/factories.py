@@ -1,13 +1,17 @@
+import hashlib
+
 import factory
 from django.contrib.auth.hashers import make_password
 from factory.django import DjangoModelFactory
 
 from assets.models import Asset
 from assets.services import create_asset
+from findings.models import Finding, ScanOccurrence
 from organizations.models import Membership, Organization
 from organizations.services import create_organization
 from projects.models import Project
 from projects.services import create_project
+from scans.models import Scan
 from users.models import User
 
 
@@ -103,3 +107,51 @@ class AssetFactory(DjangoModelFactory):
             Asset.objects.filter(pk=asset.pk).update(is_active=False)
             asset.is_active = False
         return asset
+
+
+class ScanFactory(DjangoModelFactory):
+    class Meta:
+        model = Scan
+
+    project = factory.SubFactory(ProjectFactory)
+    uploaded_by = factory.SelfAttribute('project.created_by')
+    scanner = ''
+    source_file = factory.django.FileField(filename='report.json', data=b'{}')
+    original_filename = 'report.json'
+    file_sha256 = factory.Sequence(
+        lambda number: hashlib.sha256(f'scan-{number}'.encode()).hexdigest()
+    )
+    status = Scan.Status.QUEUED
+
+
+class FindingFactory(DjangoModelFactory):
+    class Meta:
+        model = Finding
+
+    asset = factory.SubFactory(AssetFactory)
+    project = factory.SelfAttribute('asset.project')
+    scanner = 'secflow-test'
+    external_id = factory.Sequence(lambda number: f'TEST-{number}')
+    title = factory.Sequence(lambda number: f'Test finding {number}')
+    severity = Finding.Severity.MEDIUM
+    fingerprint = factory.Sequence(
+        lambda number: hashlib.sha256(f'finding-{number}'.encode()).hexdigest()
+    )
+
+
+class ScanOccurrenceFactory(DjangoModelFactory):
+    class Meta:
+        model = ScanOccurrence
+
+    finding = factory.SubFactory(FindingFactory)
+    scan = factory.SubFactory(
+        ScanFactory,
+        project=factory.SelfAttribute('..finding.project'),
+    )
+    raw_data = factory.LazyAttribute(
+        lambda occurrence: {
+            'external_id': occurrence.finding.external_id,
+            'title': occurrence.finding.title,
+            'severity': occurrence.finding.severity,
+        }
+    )

@@ -21,6 +21,7 @@ env = environ.Env(
     DJANGO_DEBUG=(bool, True),
     DJANGO_ALLOWED_HOSTS=(list, ['localhost', '127.0.0.1']),
     POSTGRES_PORT=(int, 5432),
+    SCAN_MAX_UPLOAD_SIZE=(int, 5 * 1024 * 1024),
 )
 
 env_file = BASE_DIR / '.env'
@@ -62,6 +63,8 @@ INSTALLED_APPS = [
     'organizations',
     'projects',
     'assets',
+    'scans',
+    'findings',
 ]
 
 MIDDLEWARE = [
@@ -144,6 +147,11 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
+SCAN_MAX_UPLOAD_SIZE = env('SCAN_MAX_UPLOAD_SIZE')
 
 AUTH_USER_MODEL = 'users.User'
 
