@@ -2,8 +2,12 @@ import factory
 from django.contrib.auth.hashers import make_password
 from factory.django import DjangoModelFactory
 
+from assets.models import Asset
+from assets.services import create_asset
 from organizations.models import Membership, Organization
 from organizations.services import create_organization
+from projects.models import Project
+from projects.services import create_project
 from users.models import User
 
 
@@ -41,3 +45,61 @@ class MembershipFactory(DjangoModelFactory):
     user = factory.SubFactory(UserFactory)
     role = Membership.Role.VIEWER
     is_active = True
+
+
+class ProjectFactory(DjangoModelFactory):
+    class Meta:
+        model = Project
+
+    organization = factory.SubFactory(OrganizationFactory)
+    name = factory.Sequence(lambda number: f'Project {number}')
+    slug = factory.Sequence(lambda number: f'project-{number}')
+    description = ''
+    created_by = factory.SelfAttribute('organization.created_by')
+
+    @classmethod
+    def _create(cls, model_class, *args, **kwargs):
+        is_active = kwargs.pop('is_active', True)
+        project = create_project(
+            organization=kwargs.pop('organization'),
+            user=kwargs.pop('created_by'),
+            name=kwargs.pop('name'),
+            slug=kwargs.pop('slug', None),
+            description=kwargs.pop('description', ''),
+        )
+        if not is_active:
+            Project.objects.filter(pk=project.pk).update(is_active=False)
+            project.is_active = False
+        return project
+
+
+class AssetFactory(DjangoModelFactory):
+    class Meta:
+        model = Asset
+
+    project = factory.SubFactory(ProjectFactory)
+    name = factory.Sequence(lambda number: f'Asset {number}')
+    asset_type = Asset.AssetType.DOMAIN
+    identifier = factory.Sequence(lambda number: f'asset-{number}.example.com')
+    criticality = Asset.Criticality.MEDIUM
+    internet_exposed = False
+    description = ''
+    created_by = factory.SelfAttribute('project.created_by')
+
+    @classmethod
+    def _create(cls, model_class, *args, **kwargs):
+        is_active = kwargs.pop('is_active', True)
+        asset = create_asset(
+            project=kwargs.pop('project'),
+            user=kwargs.pop('created_by'),
+            name=kwargs.pop('name'),
+            asset_type=kwargs.pop('asset_type'),
+            identifier=kwargs.pop('identifier'),
+            criticality=kwargs.pop('criticality'),
+            internet_exposed=kwargs.pop('internet_exposed', False),
+            description=kwargs.pop('description', ''),
+        )
+        if not is_active:
+            Asset.objects.filter(pk=asset.pk).update(is_active=False)
+            asset.is_active = False
+        return asset
