@@ -1,7 +1,19 @@
 from django.urls import path
 
 from assets.views import AssetDetailView, AssetListCreateView
-from findings.views import FindingDetailView, FindingListView
+from findings.views import (
+    FindingAssignmentView,
+    FindingCommentListCreateView,
+    FindingDeadlineView,
+    FindingDetailView,
+    FindingListView,
+    FindingTransitionView,
+    RemediationTaskCancelView,
+    RemediationTaskCompleteView,
+    RemediationTaskDetailView,
+    RemediationTaskListCreateView,
+    RemediationTaskStartView,
+)
 from scans.views import ScanDetailView, ScanListCreateView
 
 from .views import ProjectDetailView, ProjectListCreateView
@@ -49,5 +61,59 @@ urlpatterns = [
         '<uuid:finding_id>/',
         FindingDetailView.as_view(),
         name='finding-detail',
+    ),
+    path(
+        '<uuid:organization_id>/projects/<uuid:project_id>/findings/'
+        '<uuid:finding_id>/transition/',
+        FindingTransitionView.as_view(),
+        name='finding-transition',
+    ),
+    path(
+        '<uuid:organization_id>/projects/<uuid:project_id>/findings/'
+        '<uuid:finding_id>/assign/',
+        FindingAssignmentView.as_view(),
+        name='finding-assign',
+    ),
+    path(
+        '<uuid:organization_id>/projects/<uuid:project_id>/findings/'
+        '<uuid:finding_id>/deadline/',
+        FindingDeadlineView.as_view(),
+        name='finding-deadline',
+    ),
+    path(
+        '<uuid:organization_id>/projects/<uuid:project_id>/findings/'
+        '<uuid:finding_id>/comments/',
+        FindingCommentListCreateView.as_view(),
+        name='finding-comment-list',
+    ),
+    path(
+        '<uuid:organization_id>/projects/<uuid:project_id>/findings/'
+        '<uuid:finding_id>/remediation-tasks/',
+        RemediationTaskListCreateView.as_view(),
+        name='remediation-task-list',
+    ),
+    path(
+        '<uuid:organization_id>/projects/<uuid:project_id>/findings/'
+        '<uuid:finding_id>/remediation-tasks/<uuid:task_id>/',
+        RemediationTaskDetailView.as_view(),
+        name='remediation-task-detail',
+    ),
+    path(
+        '<uuid:organization_id>/projects/<uuid:project_id>/findings/'
+        '<uuid:finding_id>/remediation-tasks/<uuid:task_id>/start/',
+        RemediationTaskStartView.as_view(),
+        name='remediation-task-start',
+    ),
+    path(
+        '<uuid:organization_id>/projects/<uuid:project_id>/findings/'
+        '<uuid:finding_id>/remediation-tasks/<uuid:task_id>/complete/',
+        RemediationTaskCompleteView.as_view(),
+        name='remediation-task-complete',
+    ),
+    path(
+        '<uuid:organization_id>/projects/<uuid:project_id>/findings/'
+        '<uuid:finding_id>/remediation-tasks/<uuid:task_id>/cancel/',
+        RemediationTaskCancelView.as_view(),
+        name='remediation-task-cancel',
     ),
 ]

@@ -3,6 +3,7 @@ import json
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 
+from auditlog.models import AuditEvent
 from assets.models import Asset
 from findings.fingerprints import build_finding_fingerprint
 from findings.models import Finding, ScanOccurrence
@@ -135,6 +136,21 @@ def test_closed_finding_is_reopened_on_rediscovery():
     finding.refresh_from_db()
     assert finding.status == Finding.Status.REOPENED
     assert scan.updated_findings == 1
+    event = AuditEvent.objects.get(
+        action='finding.status_changed',
+        object_id=finding.pk,
+    )
+    assert event.actor is None
+    assert event.old_values['status'] == Finding.Status.CLOSED
+    assert event.new_values['status'] == Finding.Status.REOPENED
+    assert event.metadata['scan_id'] == str(scan.pk)
+
+    run_scan(scan)
+
+    assert AuditEvent.objects.filter(
+        action='finding.status_changed',
+        object_id=finding.pk,
+    ).count() == 1
 
 
 def test_malformed_json_marks_scan_failed_without_retrying_format_error():

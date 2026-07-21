@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     'core',
     'users',
     'organizations',
+    'auditlog',
     'projects',
     'assets',
     'scans',
@@ -73,6 +74,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'auditlog.middleware.RequestContextMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -172,6 +174,13 @@ SPECTACULAR_SETTINGS = {
     'TITLE': 'SecFlow API',
     'DESCRIPTION': 'SecFlow backend API',
     'VERSION': '1.0.0',
+    'ENUM_NAME_OVERRIDES': {
+        'FindingStatusEnum': 'findings.enums.FINDING_STATUS_CHOICES',
+        'RemediationTaskStatusEnum': (
+            'findings.enums.REMEDIATION_TASK_STATUS_CHOICES'
+        ),
+        'ScanStatusEnum': 'scans.enums.SCAN_STATUS_CHOICES',
+    },
 }
 
 REDIS_URL = env('REDIS_URL', default='redis://localhost:6379/0')

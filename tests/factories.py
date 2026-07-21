@@ -1,4 +1,5 @@
 import hashlib
+import uuid
 
 import factory
 from django.contrib.auth.hashers import make_password
@@ -6,7 +7,13 @@ from factory.django import DjangoModelFactory
 
 from assets.models import Asset
 from assets.services import create_asset
-from findings.models import Finding, ScanOccurrence
+from auditlog.models import AuditEvent
+from findings.models import (
+    Finding,
+    FindingComment,
+    RemediationTask,
+    ScanOccurrence,
+)
 from organizations.models import Membership, Organization
 from organizations.services import create_organization
 from projects.models import Project
@@ -155,3 +162,39 @@ class ScanOccurrenceFactory(DjangoModelFactory):
             'severity': occurrence.finding.severity,
         }
     )
+
+
+class FindingCommentFactory(DjangoModelFactory):
+    class Meta:
+        model = FindingComment
+
+    finding = factory.SubFactory(FindingFactory)
+    author = factory.SelfAttribute('finding.project.created_by')
+    body = factory.Sequence(lambda number: f'Finding comment {number}')
+    is_system = False
+
+
+class RemediationTaskFactory(DjangoModelFactory):
+    class Meta:
+        model = RemediationTask
+
+    finding = factory.SubFactory(FindingFactory)
+    assigned_to = factory.SelfAttribute('finding.project.created_by')
+    status = RemediationTask.Status.OPEN
+    title = factory.Sequence(lambda number: f'Remediation task {number}')
+    description = ''
+    created_by = factory.SelfAttribute('finding.project.created_by')
+
+
+class AuditEventFactory(DjangoModelFactory):
+    class Meta:
+        model = AuditEvent
+
+    organization = factory.SubFactory(OrganizationFactory)
+    actor = factory.SelfAttribute('organization.created_by')
+    action = 'finding.status_changed'
+    object_type = 'finding'
+    object_id = factory.LazyFunction(uuid.uuid4)
+    old_values = factory.LazyFunction(dict)
+    new_values = factory.LazyFunction(dict)
+    metadata = factory.LazyFunction(dict)

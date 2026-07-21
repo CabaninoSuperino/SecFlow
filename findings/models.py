@@ -1,5 +1,6 @@
 import uuid
 
+from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
@@ -20,6 +21,10 @@ class Finding(models.Model):
     class Status(models.TextChoices):
         NEW = 'NEW', 'New'
         CONFIRMED = 'CONFIRMED', 'Confirmed'
+        ASSIGNED = 'ASSIGNED', 'Assigned'
+        IN_PROGRESS = 'IN_PROGRESS', 'In progress'
+        FIXED = 'FIXED', 'Fixed'
+        VERIFICATION = 'VERIFICATION', 'Verification'
         FALSE_POSITIVE = 'FALSE_POSITIVE', 'False positive'
         ACCEPTED_RISK = 'ACCEPTED_RISK', 'Accepted risk'
         CLOSED = 'CLOSED', 'Closed'
@@ -51,6 +56,17 @@ class Finding(models.Model):
     recommendation = models.TextField(blank=True)
     evidence = models.TextField(blank=True)
     fingerprint = models.CharField(max_length=64)
+    assigned_to = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='assigned_findings',
+    )
+    due_at = models.DateTimeField(null=True, blank=True)
+    resolution_reason = models.TextField(blank=True)
+    accepted_risk_expires_at = models.DateTimeField(null=True, blank=True)
+    version = models.PositiveIntegerField(default=1)
     status = models.CharField(
         max_length=24,
         choices=Status.choices,
@@ -92,6 +108,91 @@ class Finding(models.Model):
 
     def __str__(self):
         return f'{self.title} ({self.severity})'
+
+
+class RemediationTask(models.Model):
+    class Status(models.TextChoices):
+        OPEN = 'OPEN', 'Open'
+        IN_PROGRESS = 'IN_PROGRESS', 'In progress'
+        DONE = 'DONE', 'Done'
+        CANCELLED = 'CANCELLED', 'Cancelled'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    finding = models.ForeignKey(
+        Finding,
+        on_delete=models.CASCADE,
+        related_name='remediation_tasks',
+    )
+    assigned_to = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='remediation_tasks',
+    )
+    status = models.CharField(
+        max_length=16,
+        choices=Status.choices,
+        default=Status.OPEN,
+    )
+    title = models.CharField(max_length=500)
+    description = models.TextField(blank=True)
+    due_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='created_remediation_tasks',
+    )
+    completed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ('-created_at',)
+        constraints = (
+            models.UniqueConstraint(
+                fields=('finding',),
+                condition=models.Q(status__in=('OPEN', 'IN_PROGRESS')),
+                name='unique_active_remediation_task_per_finding',
+            ),
+        )
+        indexes = (
+            models.Index(
+                fields=('finding', 'status'),
+                name='remediation_finding_status_idx',
+            ),
+        )
+
+    def __str__(self):
+        return f'{self.finding_id}: {self.title} ({self.status})'
+
+
+class FindingComment(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    finding = models.ForeignKey(
+        Finding,
+        on_delete=models.CASCADE,
+        related_name='comments',
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='finding_comments',
+    )
+    body = models.TextField(max_length=5000)
+    is_system = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ('created_at',)
+        indexes = (
+            models.Index(
+                fields=('finding', 'created_at'),
+                name='comment_finding_created_idx',
+            ),
+        )
+
+    def __str__(self):
+        return f'{self.finding_id}: {self.author_id}'
 
 
 class ScanOccurrence(models.Model):
