@@ -7,6 +7,7 @@ from auditlog.models import AuditEvent
 from assets.models import Asset
 from findings.fingerprints import build_finding_fingerprint
 from findings.models import Finding, ScanOccurrence
+from notifications.models import Notification
 from scans.models import Scan
 from scans.tasks import process_scan
 from tests.factories import AssetFactory, ProjectFactory, ScanFactory
@@ -144,12 +145,22 @@ def test_closed_finding_is_reopened_on_rediscovery():
     assert event.old_values['status'] == Finding.Status.CLOSED
     assert event.new_values['status'] == Finding.Status.REOPENED
     assert event.metadata['scan_id'] == str(scan.pk)
+    notification = Notification.objects.get(
+        notification_type=Notification.Type.FINDING_REOPENED,
+        recipient=project.created_by,
+    )
+    assert str(finding.pk) in notification.deduplication_key
+    assert str(scan.pk) in notification.deduplication_key
 
     run_scan(scan)
 
     assert AuditEvent.objects.filter(
         action='finding.status_changed',
         object_id=finding.pk,
+    ).count() == 1
+    assert Notification.objects.filter(
+        notification_type=Notification.Type.FINDING_REOPENED,
+        recipient=project.created_by,
     ).count() == 1
 
 

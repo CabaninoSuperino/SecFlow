@@ -114,6 +114,9 @@ def process_finding(
                 new_values={'status': finding.status, 'version': finding.version},
                 metadata={'scan_id': scan.pk},
             )
+            from notifications.services import create_finding_reopened_notifications
+
+            create_finding_reopened_notifications(finding=finding, scan=scan)
         result = 'updated'
 
     ScanOccurrence.objects.create(

@@ -21,6 +21,7 @@ docker compose ps
 
 ```powershell
 docker compose exec web python manage.py migrate
+docker compose exec web python manage.py ensure_periodic_tasks
 docker compose exec web python manage.py check
 ```
 
@@ -147,3 +148,17 @@ Django Admin для Finding, RemediationTask и FindingComment предназн�
 операционного просмотра. Изменение workflow-полей или статусов напрямую через
 Admin обходит state machine, optimistic locking и аудит; такие изменения должны
 выполняться только через сервисный слой или workflow API.
+
+## SLA и внутренние уведомления
+
+Активные SLA-политики задают срок исправления по уровню критичности Finding.
+При переходе в `CONFIRMED` или `ASSIGNED` система вычисляет `due_at`, если срок не
+был задан вручную. Celery Beat раз в час запускает проверку приближающихся и
+просроченных SLA, а также сроков принятого риска. Команда
+`ensure_periodic_tasks` безопасна для повторного запуска и должна выполняться
+после миграций.
+
+SLA API расположен по адресу
+`/api/organizations/{organization_id}/sla-policies/`, а уведомления текущего
+пользователя — по адресу `/api/notifications/`. Уведомления создаются только
+сервером; API разрешает их просматривать и отмечать прочитанными.

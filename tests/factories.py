@@ -15,6 +15,7 @@ from findings.models import (
     ScanOccurrence,
 )
 from organizations.models import Membership, Organization
+from notifications.models import Notification, SlaPolicy
 from organizations.services import create_organization
 from projects.models import Project
 from projects.services import create_project
@@ -197,4 +198,30 @@ class AuditEventFactory(DjangoModelFactory):
     object_id = factory.LazyFunction(uuid.uuid4)
     old_values = factory.LazyFunction(dict)
     new_values = factory.LazyFunction(dict)
+    metadata = factory.LazyFunction(dict)
+
+
+class SlaPolicyFactory(DjangoModelFactory):
+    class Meta:
+        model = SlaPolicy
+
+    organization = factory.SubFactory(OrganizationFactory)
+    severity = SlaPolicy.Severity.MEDIUM
+    remediation_days = 7
+    warning_hours = 24
+    is_active = True
+
+
+class NotificationFactory(DjangoModelFactory):
+    class Meta:
+        model = Notification
+
+    organization = factory.SubFactory(OrganizationFactory)
+    recipient = factory.SelfAttribute('organization.created_by')
+    notification_type = Notification.Type.SLA_WARNING
+    title = 'Finding SLA deadline is approaching'
+    message = factory.Sequence(lambda number: f'Notification message {number}')
+    object_type = 'finding'
+    object_id = factory.LazyFunction(uuid.uuid4)
+    deduplication_key = factory.Sequence(lambda number: f'test-notification-{number}')
     metadata = factory.LazyFunction(dict)

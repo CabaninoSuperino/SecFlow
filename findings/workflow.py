@@ -158,6 +158,15 @@ def _audit_status_change(
     )
 
 
+def _calculate_sla_deadline_if_needed(*, finding: Finding, actor) -> None:
+    if finding.status not in {Finding.Status.CONFIRMED, Finding.Status.ASSIGNED}:
+        return
+    # Local import keeps the workflow module independent while Django loads apps.
+    from notifications.services import calculate_finding_due_at
+
+    calculate_finding_due_at(finding=finding, actor=actor, lock=False)
+
+
 def _create_comment_locked(
     *,
     finding: Finding,
@@ -261,6 +270,7 @@ def _transition_locked(
         )
 
     finding.save(update_fields=update_fields)
+    _calculate_sla_deadline_if_needed(finding=finding, actor=actor)
     if normalized_comment:
         _create_comment_locked(
             finding=finding,
@@ -337,6 +347,7 @@ def assign_finding(
     locked_finding.save(
         update_fields=('assigned_to', 'status', 'version', 'updated_at')
     )
+    _calculate_sla_deadline_if_needed(finding=locked_finding, actor=actor)
     record_audit_event(
         organization=locked_finding.project.organization,
         actor=actor,
@@ -446,6 +457,7 @@ def create_remediation_task(
     locked_finding.save(
         update_fields=('assigned_to', 'status', 'version', 'updated_at')
     )
+    _calculate_sla_deadline_if_needed(finding=locked_finding, actor=actor)
     task = RemediationTask.objects.create(
         finding=locked_finding,
         assigned_to=assignee,

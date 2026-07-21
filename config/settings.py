@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     'assets',
     'scans',
     'findings',
+    'notifications',
 ]
 
 MIDDLEWARE = [
