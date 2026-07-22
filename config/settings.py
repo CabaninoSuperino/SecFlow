@@ -15,13 +15,29 @@ from pathlib import Path
 
 import environ
 
+from .production import (
+    build_cache_configuration,
+    build_proxy_ssl_header,
+    validate_production_configuration,
+)
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 env = environ.Env(
+    DJANGO_PRODUCTION=(bool, False),
     DJANGO_DEBUG=(bool, True),
     DJANGO_ALLOWED_HOSTS=(list, ['localhost', '127.0.0.1']),
+    DJANGO_CSRF_TRUSTED_ORIGINS=(list, []),
+    DJANGO_SECURE_SSL_REDIRECT=(bool, False),
+    DJANGO_SESSION_COOKIE_SECURE=(bool, False),
+    DJANGO_CSRF_COOKIE_SECURE=(bool, False),
+    DJANGO_SECURE_HSTS_SECONDS=(int, 0),
+    DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS=(bool, False),
+    DJANGO_SECURE_HSTS_PRELOAD=(bool, False),
+    DJANGO_USE_PROXY_SSL_HEADER=(bool, False),
     POSTGRES_PORT=(int, 5432),
+    DATABASE_CONN_MAX_AGE=(int, 0),
     SCAN_MAX_UPLOAD_SIZE=(int, 5 * 1024 * 1024),
     JWT_ACCESS_LIFETIME_MINUTES=(int, 15),
     JWT_REFRESH_LIFETIME_DAYS=(int, 7),
@@ -37,15 +53,27 @@ if env_file.exists():
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = env(
-    'DJANGO_SECRET_KEY',
-    default='django-insecure-development-only-change-me',
-)
+PRODUCTION = env('DJANGO_PRODUCTION')
+
+SECRET_KEY = env('DJANGO_SECRET_KEY', default='')
+if not SECRET_KEY and not PRODUCTION:
+    SECRET_KEY = 'django-insecure-development-only-change-me'
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env('DJANGO_DEBUG')
 
 ALLOWED_HOSTS = env('DJANGO_ALLOWED_HOSTS')
+CSRF_TRUSTED_ORIGINS = env('DJANGO_CSRF_TRUSTED_ORIGINS')
+ENABLE_API_DOCS = env.bool('DJANGO_ENABLE_API_DOCS', default=not PRODUCTION)
+
+REDIS_CACHE_URL = env('REDIS_CACHE_URL', default='')
+validate_production_configuration(
+    production=PRODUCTION,
+    debug=DEBUG,
+    secret_key=SECRET_KEY,
+    allowed_hosts=ALLOWED_HOSTS,
+    redis_cache_url=REDIS_CACHE_URL,
+)
 
 
 # Application definition
@@ -116,8 +144,14 @@ DATABASES = {
         'PASSWORD': env('POSTGRES_PASSWORD', default='secflow'),
         'HOST': env('POSTGRES_HOST', default='localhost'),
         'PORT': env('POSTGRES_PORT'),
+        'CONN_MAX_AGE': env('DATABASE_CONN_MAX_AGE'),
     }
 }
+
+CACHES = build_cache_configuration(
+    production=PRODUCTION,
+    redis_cache_url=REDIS_CACHE_URL,
+)
 
 
 # Password validation
@@ -154,10 +188,21 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+SECURE_SSL_REDIRECT = env('DJANGO_SECURE_SSL_REDIRECT')
+SESSION_COOKIE_SECURE = env('DJANGO_SESSION_COOKIE_SECURE')
+CSRF_COOKIE_SECURE = env('DJANGO_CSRF_COOKIE_SECURE')
+SECURE_HSTS_SECONDS = env('DJANGO_SECURE_HSTS_SECONDS')
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env('DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS')
+SECURE_HSTS_PRELOAD = env('DJANGO_SECURE_HSTS_PRELOAD')
+SECURE_PROXY_SSL_HEADER = build_proxy_ssl_header(
+    env('DJANGO_USE_PROXY_SSL_HEADER')
+)
 
 SCAN_MAX_UPLOAD_SIZE = env('SCAN_MAX_UPLOAD_SIZE')
 
@@ -219,6 +264,45 @@ CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = TIME_ZONE
+
+LOG_LEVEL = env('DJANGO_LOG_LEVEL', default='INFO').upper()
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'filters': {
+        'request_context_redaction': {
+            '()': 'config.logging.RequestContextRedactionFilter',
+        },
+    },
+    'formatters': {
+        'secflow': {
+            'format': (
+                '{asctime} {levelname} {name} '
+                'request_id={request_id} {message}'
+            ),
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'stream': 'ext://sys.stdout',
+            'formatter': 'secflow',
+            'filters': ('request_context_redaction',),
+        },
+    },
+    'root': {
+        'handlers': ('console',),
+        'level': LOG_LEVEL,
+    },
+    'loggers': {
+        'django': {
+            'handlers': ('console',),
+            'level': LOG_LEVEL,
+            'propagate': False,
+        },
+    },
+}
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

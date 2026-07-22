@@ -15,10 +15,24 @@ HealthResponseSerializer = inline_serializer(
 )
 
 
-class HealthView(APIView):
+class BaseHealthView(APIView):
     permission_classes = (AllowAny,)
     authentication_classes = ()
     throttle_classes = ()
+
+
+class LiveHealthView(BaseHealthView):
+    @extend_schema(
+        summary='Check that the Django process is alive',
+        responses={200: HealthResponseSerializer},
+        auth=[],
+    )
+    def get(self, request, *args, **kwargs):
+        del request, args, kwargs
+        return Response({'status': 'ok', 'checks': {'django': 'ok'}})
+
+
+class ReadyHealthView(BaseHealthView):
 
     @extend_schema(
         summary='Check Django, PostgreSQL, and Redis availability',
@@ -46,3 +60,7 @@ class HealthView(APIView):
             if healthy
             else status.HTTP_503_SERVICE_UNAVAILABLE,
         )
+
+
+class HealthView(ReadyHealthView):
+    """Backward-compatible readiness endpoint."""

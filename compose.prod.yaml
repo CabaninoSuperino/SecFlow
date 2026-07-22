@@ -1,0 +1,151 @@
+name: secflow-prod
+
+x-app-environment: &app-environment
+  DJANGO_SETTINGS_MODULE: config.settings
+  DJANGO_PRODUCTION: ${DJANGO_PRODUCTION:-True}
+  DJANGO_DEBUG: ${DJANGO_DEBUG:-False}
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY is required}
+  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?DJANGO_ALLOWED_HOSTS is required}
+  DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
+  DJANGO_ENABLE_API_DOCS: ${DJANGO_ENABLE_API_DOCS:-False}
+  DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-False}
+  DJANGO_SESSION_COOKIE_SECURE: ${DJANGO_SESSION_COOKIE_SECURE:-False}
+  DJANGO_CSRF_COOKIE_SECURE: ${DJANGO_CSRF_COOKIE_SECURE:-False}
+  DJANGO_SECURE_HSTS_SECONDS: ${DJANGO_SECURE_HSTS_SECONDS:-0}
+  DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS: ${DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS:-False}
+  DJANGO_SECURE_HSTS_PRELOAD: ${DJANGO_SECURE_HSTS_PRELOAD:-False}
+  DJANGO_USE_PROXY_SSL_HEADER: ${DJANGO_USE_PROXY_SSL_HEADER:-False}
+  DJANGO_LOG_LEVEL: ${DJANGO_LOG_LEVEL:-INFO}
+  DATABASE_CONN_MAX_AGE: ${DATABASE_CONN_MAX_AGE:-60}
+  POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+  POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+  POSTGRES_HOST: db
+  POSTGRES_PORT: 5432
+  REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+  REDIS_CACHE_URL: ${REDIS_CACHE_URL:?REDIS_CACHE_URL is required}
+  CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
+  CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/1}
+  SCAN_MAX_UPLOAD_SIZE: ${SCAN_MAX_UPLOAD_SIZE:-5242880}
+  JWT_ACCESS_LIFETIME_MINUTES: ${JWT_ACCESS_LIFETIME_MINUTES:-15}
+  JWT_REFRESH_LIFETIME_DAYS: ${JWT_REFRESH_LIFETIME_DAYS:-7}
+  THROTTLE_REGISTER_RATE: ${THROTTLE_REGISTER_RATE:-10/hour}
+  THROTTLE_TOKEN_RATE: ${THROTTLE_TOKEN_RATE:-30/hour}
+  THROTTLE_PASSWORD_CHANGE_RATE: ${THROTTLE_PASSWORD_CHANGE_RATE:-10/hour}
+  SECFLOW_DEMO_PASSWORD: ${SECFLOW_DEMO_PASSWORD:-replace-before-seeding-demo-data}
+  HEALTHCHECK_REDIS_TIMEOUT_SECONDS: ${HEALTHCHECK_REDIS_TIMEOUT_SECONDS:-1}
+  GUNICORN_BIND: ${GUNICORN_BIND:-0.0.0.0:8000}
+  GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+  GUNICORN_THREADS: ${GUNICORN_THREADS:-2}
+  GUNICORN_TIMEOUT: ${GUNICORN_TIMEOUT:-60}
+  GUNICORN_GRACEFUL_TIMEOUT: ${GUNICORN_GRACEFUL_TIMEOUT:-30}
+  GUNICORN_KEEPALIVE: ${GUNICORN_KEEPALIVE:-5}
+  GUNICORN_MAX_REQUESTS: ${GUNICORN_MAX_REQUESTS:-1000}
+  GUNICORN_MAX_REQUESTS_JITTER: ${GUNICORN_MAX_REQUESTS_JITTER:-100}
+  GUNICORN_LOG_LEVEL: ${GUNICORN_LOG_LEVEL:-info}
+
+x-app-service: &app-service
+  build:
+    context: .
+    dockerfile: Dockerfile.prod
+  environment: *app-environment
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - static_files:/var/www/static:ro
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - "--header=Host: localhost"
+        - -O
+        - /dev/null
+        - http://127.0.0.1:8080/api/health/live/
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  web:
+    <<: *app-service
+    command: gunicorn -c gunicorn.conf.py config.wsgi:application
+    expose:
+      - "8000"
+    volumes:
+      - static_files:/app/staticfiles
+      - scan_media:/app/media
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request;
+          urllib.request.urlopen('http://localhost:8000/api/health/live/', timeout=5)
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  celery:
+    <<: *app-service
+    command: celery -A config worker --loglevel=info
+    volumes:
+      - scan_media:/app/media
+
+  celery-beat:
+    <<: *app-service
+    command: >-
+      celery -A config beat --loglevel=info
+      --scheduler django_celery_beat.schedulers:DatabaseScheduler
+    volumes:
+      - scan_media:/app/media
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - postgres_data_prod:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data_prod:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres_data_prod:
+  redis_data_prod:
+  scan_media:
+  static_files:

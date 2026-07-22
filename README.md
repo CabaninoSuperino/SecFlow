@@ -147,6 +147,10 @@ pull_request, поднимает PostgreSQL и Redis, проверяет env, Dj
 тесты, coverage, Ruff, whitespace и OpenAPI. Celery worker в CI не запускается,
 поскольку текущие тесты вызывают задачи синхронно.
 
+Production hardening, отдельные release-команды, backup/restore и настройки
+Gunicorn/Nginx описаны в `docs/DEPLOYMENT.md`. Production Compose не выполняет
+deployment автоматически и не запускает миграции при старте web-контейнера.
+
 ## Ограничения MVP
 
 - frontend отсутствует;

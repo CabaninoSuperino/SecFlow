@@ -1,5 +1,6 @@
 x-app-environment: &app-environment
   DJANGO_SETTINGS_MODULE: config.settings
+  DJANGO_PRODUCTION: ${DJANGO_PRODUCTION:-False}
   DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-django-insecure-docker-development-only}
   DJANGO_DEBUG: ${DJANGO_DEBUG:-True}
   DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,web}
@@ -18,6 +19,7 @@ x-app-environment: &app-environment
   THROTTLE_PASSWORD_CHANGE_RATE: ${THROTTLE_PASSWORD_CHANGE_RATE:-10/hour}
   SECFLOW_DEMO_PASSWORD: ${SECFLOW_DEMO_PASSWORD:-SecFlow-Demo-2026!}
   HEALTHCHECK_REDIS_TIMEOUT_SECONDS: ${HEALTHCHECK_REDIS_TIMEOUT_SECONDS:-1}
+  REDIS_CACHE_URL: ${REDIS_CACHE_URL:-}
 
 x-app-service: &app-service
   build:
@@ -44,7 +46,7 @@ services:
         - -c
         - >-
           import urllib.request;
-          urllib.request.urlopen('http://localhost:8000/api/health/', timeout=5)
+          urllib.request.urlopen('http://localhost:8000/api/health/ready/', timeout=5)
       interval: 10s
       timeout: 5s
       retries: 5

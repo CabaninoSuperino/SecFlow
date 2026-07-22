@@ -20,6 +20,8 @@ staticfiles/
 .env
 .env.*
 !.env.example
+.env.production
+!.env.production.example
 
 # Tests
 .pytest_cache/
