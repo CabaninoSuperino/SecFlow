@@ -16,8 +16,9 @@ DEMO_SLUG = 'secflow-demo'
 
 
 @pytest.fixture(autouse=True)
-def enable_demo_mode(settings):
+def enable_demo_mode(settings, monkeypatch):
     settings.DEBUG = True
+    monkeypatch.setenv('DEMO_PASSWORD', 'pytest-demo-password-only')
 
 
 def demo_counts():

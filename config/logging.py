@@ -2,6 +2,8 @@ import logging
 import re
 from collections.abc import Mapping
 
+from django.core.exceptions import AppRegistryNotReady
+
 REDACTED = '[REDACTED]'
 SENSITIVE_FIELDS = frozenset(
     {
@@ -59,7 +61,7 @@ class RequestContextRedactionFilter(logging.Filter):
             context_request_id = get_request_context().request_id
             if context_request_id is not None:
                 request_id = str(context_request_id)
-        except Exception:
-            pass
+        except (ImportError, AppRegistryNotReady):
+            request_id = '-'
         record.request_id = request_id
         return True

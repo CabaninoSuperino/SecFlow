@@ -1,5 +1,4 @@
 .git
-.gitignore
 .idea
 .vscode
 .venv
@@ -18,5 +17,18 @@ htmlcov
 *.sqlite3
 *.sqlite3.*
 media
+scan_media
+uploads
 staticfiles
 *.log
+*.sql
+*.dump
+*.backup
+*.pem
+*.key
+*.p12
+*.pfx
+compose.override.yaml
+compose.override.yml
+docker-compose.override.yaml
+docker-compose.override.yml

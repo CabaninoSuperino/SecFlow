@@ -21,7 +21,6 @@ from users.models import User
 
 DEMO_ORGANIZATION_SLUG = 'secflow-demo'
 DEMO_PROJECT_SLUG = 'secflow-demo-project'
-DEMO_PASSWORD_DEFAULT = 'SecFlow-Demo-2026!'
 DEMO_USERS = {
     Membership.Role.OWNER: ('demo-owner', 'demo-owner@example.com'),
     Membership.Role.SECURITY_MANAGER: (
@@ -85,7 +84,13 @@ class Command(BaseCommand):
         if options['reset_demo']:
             self._reset_demo()
             return
-        password = os.environ.get('SECFLOW_DEMO_PASSWORD', DEMO_PASSWORD_DEFAULT)
+        password = os.environ.get('DEMO_PASSWORD') or os.environ.get(
+            'SECFLOW_DEMO_PASSWORD'
+        )
+        if not password:
+            raise CommandError(
+                'DEMO_PASSWORD must be set before creating demo users.'
+            )
         with transaction.atomic():
             counts = self._seed(password=password)
         self.stdout.write(

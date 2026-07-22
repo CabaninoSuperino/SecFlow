@@ -52,7 +52,7 @@ jobs:
       THROTTLE_REGISTER_RATE: 1000/hour
       THROTTLE_TOKEN_RATE: 1000/hour
       THROTTLE_PASSWORD_CHANGE_RATE: 1000/hour
-      SECFLOW_DEMO_PASSWORD: ci-demo-only-password
+      DEMO_PASSWORD: ci-demo-only-password
 
     steps:
       - name: Checkout

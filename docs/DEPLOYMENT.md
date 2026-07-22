@@ -145,7 +145,7 @@ Docker host and apply a retention policy.
 
 ## Secret rotation
 
-Rotate database credentials, Django `SECRET_KEY`, demo password and any
+Rotate database credentials, Django `SECRET_KEY`, `DEMO_PASSWORD` and any
 infrastructure credentials through the host secret-management process. A
 `SECRET_KEY` rotation invalidates signed Django data and JWT signatures; plan a
 user reauthentication window. Restart affected services after rotation without
