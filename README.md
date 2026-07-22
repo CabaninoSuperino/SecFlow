@@ -1,15 +1,40 @@
 # SecFlow
 
-Backend-проект на Python 3.13, Django 5.2, Django REST Framework,
-PostgreSQL, Redis и Celery.
+SecFlow — backend MVP для загрузки результатов сканирования безопасности,
+ведения findings, remediation workflow, SLA и внутреннего аудита в
+multi-tenant организациях.
 
-## Запуск через Docker Compose
+## Архитектура и возможности
 
-Docker Compose автоматически читает переменные из локального файла `.env`, если
-он существует. В качестве шаблона используйте `.env.example`; настоящий `.env`
-не должен попадать в Git.
+Основные уровни приложения:
 
-Собрать образы и запустить сервисы:
+- REST API на Django REST Framework с JWT-аутентификацией;
+- сервисный слой с RBAC и транзакционными бизнес-инвариантами;
+- PostgreSQL для основных данных и append-only AuditLog;
+- Redis как брокер Celery и backend результатов;
+- Celery worker для импорта scan-отчётов;
+- Celery Beat с DatabaseScheduler для периодической проверки SLA;
+- OpenAPI, Swagger UI и ReDoc через drf-spectacular.
+
+Текущий функционал включает Organization и Membership, Project, Asset, импорт
+Scan, Finding и ScanOccurrence, finding workflow, RemediationTask,
+FindingComment, SLA-политики и внутренние Notification.
+
+## Стек
+
+- Python 3.13;
+- Django 5.2 и Django REST Framework;
+- SimpleJWT;
+- PostgreSQL 17;
+- Redis 7;
+- Celery и django-celery-beat;
+- pytest, coverage и Ruff;
+- Docker Compose и GitHub Actions.
+
+## Docker Compose
+
+Локальный `.env` может быть создан на основе `.env.example`. Не добавляйте
+`.env`, production credentials или JWT в Git.
 
 ```powershell
 docker compose build
@@ -17,26 +42,39 @@ docker compose up -d
 docker compose ps
 ```
 
-Применить миграции и проверить Django:
+Подготовка базы после первого запуска:
 
 ```powershell
 docker compose exec web python manage.py migrate
 docker compose exec web python manage.py ensure_periodic_tasks
-docker compose exec web python manage.py check
+docker compose exec web python manage.py createsuperuser
 ```
 
-Запустить тесты:
+Создание воспроизводимых демонстрационных данных:
 
 ```powershell
-docker compose exec web pytest
+docker compose exec web python manage.py seed_demo_data
 ```
 
-Просмотреть логи:
+Команда идемпотентна. При `DEBUG=False` требуется осознанный флаг `--force`.
+Логический reset отключает demo-пользователей, memberships и связанные активные
+объекты, но сохраняет audited-историю:
 
 ```powershell
-docker compose logs -f web
-docker compose logs -f celery
+docker compose exec web python manage.py seed_demo_data --reset-demo
 ```
+
+Зарезервированные demo usernames:
+
+- `demo-owner`;
+- `demo-security-manager`;
+- `demo-analyst`;
+- `demo-developer`;
+- `demo-viewer`.
+
+Development-only пароль по умолчанию — `SecFlow-Demo-2026!`. Он не является
+секретом и должен быть заменён локально через `SECFLOW_DEMO_PASSWORD`. Не
+используйте этот пароль или demo-команду для production-данных.
 
 Остановить сервисы:
 
@@ -44,121 +82,78 @@ docker compose logs -f celery
 docker compose down
 ```
 
-Остановить сервисы и удалить именованные volumes вместе с данными PostgreSQL и
-Redis:
+> `docker compose down -v` безвозвратно удаляет локальные PostgreSQL, Redis и
+> media volumes. Используйте эту команду только при намеренном полном сбросе.
 
-```powershell
-docker compose down -v
-```
+## Локальный запуск без Docker
 
-> `docker compose down -v` безвозвратно удаляет локальные данные PostgreSQL.
-
-## Локальный запуск (Windows PowerShell)
-
-Активировать существующее виртуальное окружение:
+Используется уже созданное виртуальное окружение:
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-```
-
-Установить зависимости:
-
-```powershell
 python -m pip install -r requirements/local.txt
-```
-
-Перед локальным запуском задайте переменные PostgreSQL из `.env.example` и
-убедитесь, что PostgreSQL доступен. При запуске вне Docker замените
-`POSTGRES_HOST=db` на `POSTGRES_HOST=localhost`. SQLite как fallback не
-используется.
-
-Применить существующие миграции:
-
-```powershell
 python manage.py migrate
-```
-
-Запустить тесты:
-
-```powershell
-pytest
-```
-
-Запустить сервер разработки:
-
-```powershell
+python manage.py ensure_periodic_tasks
 python manage.py runserver
 ```
 
-После запуска документация API доступна по адресам:
+Для запуска вне Docker задайте PostgreSQL и Redis переменные из `.env.example`,
+заменив container hostnames `db` и `redis` на доступные локальные адреса.
 
-- OpenAPI schema: `http://127.0.0.1:8000/api/schema/`
-- Swagger UI: `http://127.0.0.1:8000/api/docs/`
-- ReDoc: `http://127.0.0.1:8000/api/redoc/`
+## Authentication API
 
-## Multi-tenant access control
+- `POST /api/auth/register/` — регистрация без автоматического создания
+  Organization;
+- `POST /api/auth/token/` — access и refresh JWT;
+- `POST /api/auth/token/refresh/` — rotation refresh-токена;
+- `POST /api/auth/logout/` — blacklist переданного refresh-токена;
+- `GET/PATCH /api/auth/me/` — профиль текущего пользователя;
+- `POST /api/auth/change-password/` — смена пароля;
+- `GET /api/health/` — анонимная проверка Django, PostgreSQL и Redis.
 
-Доступ к организациям и их участникам определяется активным `Membership`, а не
-флагом `is_staff`. Изменять состав и роли участников может только активный
-`OWNER`. Последнего активного владельца нельзя удалить или понизить.
+Refresh-токены ротируются, а использованный refresh добавляется в blacklist.
+Access JWT не хранятся в базе. Смена пароля не отзывает уже выпущенные access и
+refresh JWT автоматически: клиент должен отдельно вызвать logout для известного
+refresh-токена. Access JWT остаётся действительным до короткого срока истечения.
 
-API организаций доступен под `/api/organizations/`. Queryset каждого endpoint
-ограничен организациями текущего пользователя; недоступные организации и
-Membership из другого tenant возвращают `404`.
+Register, token и change-password имеют отдельные настраиваемые DRF throttle
+scopes. Development использует локальный cache процесса. Такой throttling не
+является полноценной распределённой production-защитой; для нескольких web
+processes нужен общий cache и дополнительный rate limiting на reverse proxy.
 
-Проекты доступны по `/api/organizations/{organization_id}/projects/`, а активы —
-по вложенному пути `.../projects/{project_id}/assets/`. Операции `DELETE`
-деактивируют Project или Asset и не удаляют строки физически. Идентификаторы
-активов нормализуются без DNS-запросов и других сетевых проверок.
+## API документация
 
-Текущая Django Admin использует стандартные Django permissions. При будущей
-доработке операций записи в Admin необходимо вызывать сервисный слой
-`organizations.services`, `projects.services` или `assets.services`, чтобы
-сохранять RBAC-инварианты и нормализацию данных.
+После запуска:
 
-Настройки читаются из переменных окружения. Допустимые локальные значения
-перечислены в `.env.example`; файл `.env` не должен попадать в Git.
+- Swagger UI: `http://127.0.0.1:8000/api/docs/`;
+- OpenAPI schema: `http://127.0.0.1:8000/api/schema/`;
+- ReDoc: `http://127.0.0.1:8000/api/redoc/`.
 
-## Импорт результатов сканирования
+## Проверки
 
-JSON-отчёты загружаются как `multipart/form-data` во вложенный endpoint проекта
-и разбираются только Celery worker. Лимит задаётся переменной
-`SCAN_MAX_UPLOAD_SIZE` и по умолчанию равен 5 МиБ. Исходные файлы хранятся под
-`MEDIA_ROOT` со случайными серверными именами и не публикуются через API.
+```powershell
+docker compose exec web python manage.py check
+docker compose exec web python manage.py makemigrations --check --dry-run
+docker compose exec web pytest
+docker compose exec web python -m ruff check .
+docker compose exec web python manage.py spectacular --file /tmp/secflow-schema.yml --validate
+```
 
-Регистрация моделей в Django Admin предназначена для операционного просмотра.
-Счётчики Scan, SHA256, fingerprint Finding, данные ScanOccurrence и временные
-метки обработки нельзя менять вручную: используйте сервисный слой импорта, чтобы
-не нарушить дедупликацию, идемпотентность и RBAC-инварианты.
+Pytest автоматически формирует terminal coverage report и проверяет минимальный
+порог из `.coveragerc`. Бизнес-сервисы и RBAC/permissions входят в coverage.
 
-## Finding workflow и аудит
+GitHub Actions workflow `.github/workflows/ci.yml` запускается на push и
+pull_request, поднимает PostgreSQL и Redis, проверяет env, Django, миграции,
+тесты, coverage, Ruff, whitespace и OpenAPI. Celery worker в CI не запускается,
+поскольку текущие тесты вызывают задачи синхронно.
 
-Статус, назначение ответственного, deadline и remediation-задачи изменяются
-только через сервисы `findings.services`. Каждый запрос на изменение Finding
-должен передавать текущий `version`; устаревшая версия возвращает `409 Conflict`.
-Комментарии после создания не редактируются и не удаляются через API.
+## Ограничения MVP
 
-`AuditEvent` является append-only журналом: модель, manager и Django Admin
-запрещают обычные update/delete, а API предоставляет только список событий в
-доступной пользователю Organization. Событие создаётся в одной транзакции с
-бизнес-изменением. Пароли, токены, содержимое исходных Scan-файлов и полный
-`evidence` в аудит не записываются.
-
-Django Admin для Finding, RemediationTask и FindingComment предназначен для
-операционного просмотра. Изменение workflow-полей или статусов напрямую через
-Admin обходит state machine, optimistic locking и аудит; такие изменения должны
-выполняться только через сервисный слой или workflow API.
-
-## SLA и внутренние уведомления
-
-Активные SLA-политики задают срок исправления по уровню критичности Finding.
-При переходе в `CONFIRMED` или `ASSIGNED` система вычисляет `due_at`, если срок не
-был задан вручную. Celery Beat раз в час запускает проверку приближающихся и
-просроченных SLA, а также сроков принятого риска. Команда
-`ensure_periodic_tasks` безопасна для повторного запуска и должна выполняться
-после миграций.
-
-SLA API расположен по адресу
-`/api/organizations/{organization_id}/sla-policies/`, а уведомления текущего
-пользователя — по адресу `/api/notifications/`. Уведомления создаются только
-сервером; API разрешает их просматривать и отмечать прочитанными.
+- frontend отсутствует;
+- нет OAuth/social login, email confirmation и password recovery;
+- нет email/webhook уведомлений и внешних интеграций;
+- локальный throttle cache не заменяет production perimeter rate limiting;
+- JWT access token нельзя отозвать до истечения без отдельной deny-list
+  архитектуры;
+- demo reset логический: append-only AuditEvent и FK `PROTECT` намеренно не
+  позволяют физически удалить audited-историю.

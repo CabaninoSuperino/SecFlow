@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+from datetime import timedelta
 from pathlib import Path
 
 import environ
@@ -22,6 +23,9 @@ env = environ.Env(
     DJANGO_ALLOWED_HOSTS=(list, ['localhost', '127.0.0.1']),
     POSTGRES_PORT=(int, 5432),
     SCAN_MAX_UPLOAD_SIZE=(int, 5 * 1024 * 1024),
+    JWT_ACCESS_LIFETIME_MINUTES=(int, 15),
+    JWT_REFRESH_LIFETIME_DAYS=(int, 7),
+    HEALTHCHECK_REDIS_TIMEOUT_SECONDS=(float, 1.0),
 )
 
 env_file = BASE_DIR / '.env'
@@ -55,6 +59,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'rest_framework',
     'rest_framework_simplejwt',
+    'rest_framework_simplejwt.token_blacklist',
     'django_filters',
     'drf_spectacular',
     'django_celery_beat',
@@ -169,6 +174,24 @@ REST_FRAMEWORK = {
         'django_filters.rest_framework.DjangoFilterBackend',
     ),
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    'DEFAULT_THROTTLE_RATES': {
+        'register': env('THROTTLE_REGISTER_RATE', default='10/hour'),
+        'token': env('THROTTLE_TOKEN_RATE', default='30/hour'),
+        'password_change': env(
+            'THROTTLE_PASSWORD_CHANGE_RATE',
+            default='10/hour',
+        ),
+    },
+}
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(
+        minutes=env('JWT_ACCESS_LIFETIME_MINUTES')
+    ),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=env('JWT_REFRESH_LIFETIME_DAYS')),
+    'ROTATE_REFRESH_TOKENS': True,
+    'BLACKLIST_AFTER_ROTATION': True,
+    'UPDATE_LAST_LOGIN': False,
 }
 
 SPECTACULAR_SETTINGS = {
@@ -185,6 +208,7 @@ SPECTACULAR_SETTINGS = {
 }
 
 REDIS_URL = env('REDIS_URL', default='redis://localhost:6379/0')
+HEALTHCHECK_REDIS_TIMEOUT_SECONDS = env('HEALTHCHECK_REDIS_TIMEOUT_SECONDS')
 
 CELERY_BROKER_URL = env('CELERY_BROKER_URL', default=REDIS_URL)
 CELERY_RESULT_BACKEND = env(

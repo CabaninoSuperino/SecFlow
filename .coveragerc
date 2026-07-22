@@ -1,0 +1,26 @@
+[run]
+branch = True
+source =
+    assets
+    auditlog
+    config
+    core
+    findings
+    notifications
+    organizations
+    projects
+    scans
+    users
+omit =
+    */migrations/*
+    config/asgi.py
+    config/wsgi.py
+    manage.py
+
+[report]
+fail_under = 80
+show_missing = True
+skip_covered = True
+exclude_lines =
+    pragma: no cover
+    if __name__ == .__main__.:
