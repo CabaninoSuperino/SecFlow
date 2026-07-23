@@ -1,0 +1,37 @@
+{% extends 'frontend/base.html' %}
+{% load static %}
+
+{% block title %}Вход — SecFlow{% endblock %}
+{% block body_class %}login-page{% endblock %}
+
+{% block body %}
+<main class="login-shell">
+    <section class="login-card" aria-labelledby="login-title">
+        <div class="brand-mark" aria-hidden="true">SF</div>
+        <p class="eyebrow">Security workflow</p>
+        <h1 id="login-title">Войти в SecFlow</h1>
+        <p class="muted">Demo UI использует существующий JWT API.</p>
+
+        <div id="login-error" class="alert alert-error" role="alert" hidden></div>
+
+        <form id="login-form" autocomplete="on">
+            <label for="username">Username</label>
+            <input id="username" name="username" type="text" autocomplete="username" required autofocus>
+
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+
+            <button id="login-submit" class="button button-primary button-wide" type="submit">
+                <span id="login-label">Войти</span>
+                <span id="login-loading" class="spinner" aria-label="Выполняется вход" hidden></span>
+            </button>
+        </form>
+
+        <p class="security-note">Токены хранятся только в sessionStorage этой вкладки и не отображаются на странице.</p>
+    </section>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{% static 'frontend/js/auth.js' %}"></script>
+{% endblock %}

@@ -10,6 +10,7 @@ from .exceptions import (
 from .models import Finding, FindingComment, RemediationTask
 from .services import (
     assign_finding,
+    available_finding_transitions,
     cancel_remediation_task,
     complete_remediation_task,
     create_finding_comment,
@@ -76,6 +77,23 @@ class FindingSerializer(serializers.ModelSerializer):
             'updated_at',
         )
         read_only_fields = fields
+
+
+class FindingDetailSerializer(FindingSerializer):
+    available_transitions = serializers.SerializerMethodField()
+
+    class Meta(FindingSerializer.Meta):
+        fields = (*FindingSerializer.Meta.fields, 'available_transitions')
+        read_only_fields = fields
+
+    def get_available_transitions(self, finding: Finding) -> list[str]:
+        request = self.context.get('request')
+        if request is None or not request.user.is_authenticated:
+            return []
+        return available_finding_transitions(
+            finding=finding,
+            actor=request.user,
+        )
 
 
 class FindingTransitionSerializer(NestedWorkflowSerializer):

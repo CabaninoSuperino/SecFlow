@@ -8,6 +8,7 @@ from .fingerprints import build_finding_fingerprint
 from .models import Finding, ScanOccurrence
 from .workflow import (
     assign_finding,
+    available_finding_transitions,
     cancel_remediation_task,
     complete_remediation_task,
     create_finding_comment,
@@ -19,6 +20,7 @@ from .workflow import (
 
 __all__ = (
     'assign_finding',
+    'available_finding_transitions',
     'cancel_remediation_task',
     'complete_remediation_task',
     'create_finding_comment',

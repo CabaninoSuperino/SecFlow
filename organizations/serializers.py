@@ -52,10 +52,20 @@ class OrganizationSerializer(serializers.ModelSerializer):
 
 class MembershipSerializer(serializers.ModelSerializer):
     user_id = serializers.IntegerField(read_only=True)
+    username = serializers.CharField(source='user.username', read_only=True)
+    email = serializers.EmailField(source='user.email', read_only=True)
 
     class Meta:
         model = Membership
-        fields = ('id', 'user_id', 'role', 'is_active', 'joined_at')
+        fields = (
+            'id',
+            'user_id',
+            'username',
+            'email',
+            'role',
+            'is_active',
+            'joined_at',
+        )
         read_only_fields = fields
 
 

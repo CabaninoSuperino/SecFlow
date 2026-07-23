@@ -19,6 +19,7 @@ from .serializers import (
     FindingCommentSerializer,
     FindingDeadlineSerializer,
     FindingSerializer,
+    FindingDetailSerializer,
     FindingTransitionSerializer,
     RemediationTaskActionSerializer,
     RemediationTaskCreateSerializer,
@@ -135,11 +136,11 @@ class FindingListView(ProjectScopedMixin, generics.ListAPIView):
             PROJECT_ID_PARAMETER,
             FINDING_ID_PARAMETER,
         ],
-        responses=FindingSerializer,
+        responses=FindingDetailSerializer,
     )
 )
 class FindingDetailView(ProjectScopedMixin, generics.RetrieveAPIView):
-    serializer_class = FindingSerializer
+    serializer_class = FindingDetailSerializer
     lookup_url_kwarg = 'finding_id'
 
     def get_queryset(self):

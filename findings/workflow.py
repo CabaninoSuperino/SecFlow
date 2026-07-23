@@ -62,6 +62,34 @@ DEVELOPER_TRANSITIONS = frozenset(
 )
 
 
+def available_finding_transitions(*, finding: Finding, actor) -> list[str]:
+    """Return transitions the current actor may submit for this finding."""
+    membership = get_active_membership(
+        organization=finding.project.organization,
+        user=actor,
+    )
+    if membership is None:
+        return []
+
+    available = []
+    for target_status in Finding.Status.values:
+        if (finding.status, target_status) not in ALLOWED_TRANSITIONS:
+            continue
+        if target_status == Finding.Status.ASSIGNED and finding.assigned_to_id is None:
+            continue
+        try:
+            _require_transition_permission(
+                finding=finding,
+                membership=membership,
+                actor=actor,
+                target_status=target_status,
+            )
+        except FindingPermissionDeniedError:
+            continue
+        available.append(target_status)
+    return available
+
+
 def _lock_finding(finding: Finding) -> Finding:
     return (
         Finding.objects.select_for_update(of=('self',))

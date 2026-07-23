@@ -1,0 +1,211 @@
+{% extends 'frontend/base.html' %}
+{% load static %}
+
+{% block title %}Dashboard — SecFlow{% endblock %}
+{% block body_class %}dashboard-page{% endblock %}
+
+{% block body %}
+<div class="app-shell">
+    <aside class="sidebar">
+        <div class="sidebar-brand"><span>SF</span><strong>SecFlow</strong></div>
+        <nav class="sidebar-nav" aria-label="Основная навигация">
+            <button class="nav-item active" type="button" data-section="dashboard">Dashboard</button>
+            <button class="nav-item" type="button" data-section="assets">Assets</button>
+            <button class="nav-item" type="button" data-section="scans">Scans</button>
+            <button class="nav-item" type="button" data-section="findings">Findings</button>
+            <button class="nav-item" type="button" data-section="notifications">Notifications</button>
+            <button class="nav-item" type="button" data-section="audit">Audit Log</button>
+            <button class="nav-item" type="button" data-section="sla">SLA</button>
+        </nav>
+        <button id="logout-button" class="nav-item logout-button" type="button">Logout</button>
+    </aside>
+
+    <div class="workspace">
+        <header class="topbar">
+            <div>
+                <p class="eyebrow">Текущий пользователь</p>
+                <strong id="current-user">Загрузка…</strong>
+            </div>
+            <div class="context-controls">
+                <label for="organization-select">Organization</label>
+                <select id="organization-select" aria-label="Organization"></select>
+                <label for="project-select">Project</label>
+                <select id="project-select" aria-label="Project"></select>
+                <button id="refresh-button" class="button button-secondary" type="button">Refresh</button>
+            </div>
+        </header>
+
+        <div id="global-error" class="alert alert-error content-alert" role="alert" hidden></div>
+        <div id="global-message" class="alert alert-success content-alert" role="status" hidden></div>
+
+        <main class="content">
+            <section id="section-dashboard" class="content-section active" aria-labelledby="dashboard-heading">
+                <div class="section-heading">
+                    <div><p class="eyebrow">Overview</p><h1 id="dashboard-heading">Dashboard</h1></div>
+                </div>
+                <div class="summary-grid">
+                    <article class="summary-card"><span>Assets</span><strong id="summary-assets">—</strong></article>
+                    <article class="summary-card"><span>Scans</span><strong id="summary-scans">—</strong></article>
+                    <article class="summary-card"><span>Findings</span><strong id="summary-findings">—</strong></article>
+                    <article class="summary-card severity-critical"><span>Critical</span><strong id="summary-critical">—</strong></article>
+                    <article class="summary-card severity-high"><span>High</span><strong id="summary-high">—</strong></article>
+                    <article class="summary-card"><span>Overdue</span><strong id="summary-overdue">—</strong></article>
+                    <article class="summary-card"><span>Unread</span><strong id="summary-unread">—</strong></article>
+                </div>
+                <div class="dashboard-columns">
+                    <article class="panel"><h2>Последние Scans</h2><div id="latest-scans" class="compact-list"></div></article>
+                    <article class="panel"><h2>Последние Findings</h2><div id="latest-findings" class="compact-list"></div></article>
+                </div>
+            </section>
+
+            <section id="section-assets" class="content-section" aria-labelledby="assets-heading" hidden>
+                <div class="section-heading"><div><p class="eyebrow">Inventory</p><h1 id="assets-heading">Assets</h1></div></div>
+                <article class="panel form-panel">
+                    <h2>Создать Asset</h2>
+                    <form id="asset-form" class="form-grid">
+                        <label>Name<input name="name" maxlength="255" required></label>
+                        <label>Asset type<select name="asset_type" required>
+                            <option value="IP_ADDRESS">IP address</option><option value="DOMAIN">Domain</option>
+                            <option value="HOSTNAME">Hostname</option><option value="WEB_APPLICATION">Web application</option>
+                            <option value="SERVER">Server</option><option value="DATABASE">Database</option>
+                            <option value="NETWORK_DEVICE">Network device</option><option value="MOBILE_APPLICATION">Mobile application</option>
+                            <option value="OTHER">Other</option>
+                        </select></label>
+                        <label>Identifier<input name="identifier" maxlength="2048" required></label>
+                        <label>Criticality<select name="criticality" required>
+                            <option value="LOW">Low</option><option value="MEDIUM">Medium</option>
+                            <option value="HIGH">High</option><option value="CRITICAL">Critical</option>
+                        </select></label>
+                        <label class="checkbox-label"><input name="internet_exposed" type="checkbox"> Internet exposed</label>
+                        <label class="span-full">Description<textarea name="description" rows="2"></textarea></label>
+                        <div class="span-full"><button class="button button-primary" type="submit">Создать Asset</button></div>
+                    </form>
+                </article>
+                <article class="panel table-panel"><div class="table-scroll"><table>
+                    <thead><tr><th>Name</th><th>Type</th><th>Identifier</th><th>Criticality</th><th>Internet</th><th>Active</th></tr></thead>
+                    <tbody id="assets-table"></tbody>
+                </table></div></article>
+            </section>
+
+            <section id="section-scans" class="content-section" aria-labelledby="scans-heading" hidden>
+                <div class="section-heading"><div><p class="eyebrow">Import pipeline</p><h1 id="scans-heading">Scans</h1></div></div>
+                <article class="panel form-panel">
+                    <h2>Загрузить JSON Scan</h2>
+                    <form id="scan-form" class="upload-form">
+                        <input id="scan-file" name="file" type="file" accept="application/json,.json" required>
+                        <button class="button button-primary" type="submit">Upload</button>
+                        <span id="scan-upload-status" class="muted" role="status"></span>
+                    </form>
+                </article>
+                <article class="panel table-panel"><div class="table-scroll"><table>
+                    <thead><tr><th>Filename</th><th>Scanner</th><th>Status</th><th>Progress</th><th>Created</th><th>Error</th></tr></thead>
+                    <tbody id="scans-table"></tbody>
+                </table></div></article>
+            </section>
+
+            <section id="section-findings" class="content-section" aria-labelledby="findings-heading" hidden>
+                <div class="section-heading"><div><p class="eyebrow">Vulnerability workflow</p><h1 id="findings-heading">Findings</h1></div></div>
+                <div class="filter-bar">
+                    <label>Severity<select id="finding-severity-filter"><option value="">Все</option>
+                        <option>CRITICAL</option><option>HIGH</option><option>MEDIUM</option><option>LOW</option><option>INFO</option>
+                    </select></label>
+                    <label>Status<select id="finding-status-filter"><option value="">Все</option>
+                        <option value="NEW">Новая</option><option value="CONFIRMED">Подтверждена</option>
+                        <option value="ASSIGNED">Назначена</option><option value="IN_PROGRESS">В работе</option>
+                        <option value="FIXED">Исправлена</option><option value="VERIFICATION">На проверке</option>
+                        <option value="FALSE_POSITIVE">Ложное срабатывание</option>
+                        <option value="ACCEPTED_RISK">Принятый риск</option><option value="CLOSED">Закрыта</option>
+                        <option value="REOPENED">Переоткрыта</option>
+                    </select></label>
+                    <label>Search<input id="finding-search" type="search" placeholder="Поиск по title"></label>
+                </div>
+                <article class="panel table-panel"><div class="table-scroll"><table>
+                    <thead><tr><th>Title</th><th>Severity</th><th>Status</th><th>Asset</th><th>Assigned</th><th>Due</th><th>Detected</th><th>Version</th></tr></thead>
+                    <tbody id="findings-table"></tbody>
+                </table></div></article>
+            </section>
+
+            <section id="section-notifications" class="content-section" aria-labelledby="notifications-heading" hidden>
+                <div class="section-heading"><div><p class="eyebrow">Inbox</p><h1 id="notifications-heading">Notifications</h1></div>
+                    <button id="notifications-read-all" class="button button-secondary" type="button">Mark all as read</button></div>
+                <label class="checkbox-label filter-checkbox"><input id="notifications-unread-only" type="checkbox"> Только непрочитанные</label>
+                <article class="panel table-panel"><div class="table-scroll"><table>
+                    <thead><tr><th>Type</th><th>Title</th><th>Message</th><th>Created</th><th>Status</th><th></th></tr></thead>
+                    <tbody id="notifications-table"></tbody>
+                </table></div></article>
+            </section>
+
+            <section id="section-audit" class="content-section" aria-labelledby="audit-heading" hidden>
+                <div class="section-heading"><div><p class="eyebrow">Tenant trail</p><h1 id="audit-heading">Audit Log</h1></div></div>
+                <article class="panel table-panel"><div class="table-scroll"><table>
+                    <thead><tr><th>Action</th><th>Actor</th><th>Object</th><th>Old values</th><th>New values</th><th>Created</th><th>Request ID</th></tr></thead>
+                    <tbody id="audit-table"></tbody>
+                </table></div></article>
+            </section>
+
+            <section id="section-sla" class="content-section" aria-labelledby="sla-heading" hidden>
+                <div class="section-heading"><div><p class="eyebrow">Policy</p><h1 id="sla-heading">SLA</h1></div></div>
+                <article class="panel table-panel"><div class="table-scroll"><table>
+                    <thead><tr><th>Severity</th><th>Remediation days</th><th>Warning hours</th><th>Active</th></tr></thead>
+                    <tbody id="sla-table"></tbody>
+                </table></div></article>
+            </section>
+        </main>
+    </div>
+</div>
+
+<div id="panel-backdrop" class="panel-backdrop" hidden></div>
+<aside id="finding-panel" class="finding-panel" aria-labelledby="finding-panel-title" hidden>
+    <header class="finding-panel-header"><div><p class="eyebrow">Finding detail</p><h2 id="finding-panel-title">Finding</h2></div>
+        <button id="finding-panel-close" class="icon-button" type="button" aria-label="Закрыть">×</button></header>
+    <div id="finding-panel-error" class="alert alert-error" role="alert" hidden></div>
+    <div id="finding-detail" class="finding-detail"></div>
+
+    <details open><summary>Изменить статус</summary><form id="transition-form" class="stack-form">
+        <label>Следующее действие<select name="status" required>
+            <option value="">Выберите следующий статус</option>
+        </select></label>
+        <p id="transition-helper" class="form-helper">Доступные действия загружаются с backend.</p>
+        <div id="transition-resolution-field" class="conditional-field" hidden>
+            <label>Причина решения<textarea name="resolution_reason" rows="2"></textarea></label>
+        </div>
+        <div id="transition-risk-expiry-field" class="conditional-field" hidden>
+            <label>Риск принят до<input name="accepted_risk_expires_at" type="datetime-local"></label>
+        </div>
+        <label>Комментарий<textarea name="comment" rows="2"></textarea></label>
+        <button id="transition-submit" class="button button-primary" type="submit" disabled>Применить переход</button>
+    </form></details>
+
+    <details><summary>Assignment and deadline</summary>
+        <form id="assignment-form" class="stack-form"><label>Assignee<select name="assigned_to_id" required></select></label>
+            <button class="button button-primary" type="submit">Assign</button></form>
+        <form id="deadline-form" class="stack-form"><label>Due at<input name="due_at" type="datetime-local"></label>
+            <label class="checkbox-label"><input name="clear_deadline" type="checkbox"> Очистить deadline</label>
+            <button class="button button-secondary" type="submit">Update deadline</button></form>
+    </details>
+
+    <details open><summary>Comments</summary><div id="comments-list" class="item-list"></div>
+        <form id="comment-form" class="stack-form"><label>New comment<textarea name="body" rows="3" required></textarea></label>
+            <button class="button button-primary" type="submit">Add comment</button></form>
+    </details>
+
+    <details open><summary>Remediation tasks</summary><div id="tasks-list" class="item-list"></div>
+        <form id="task-form" class="stack-form">
+            <label>Assignee<select name="assigned_to_id" required></select></label>
+            <label>Title<input name="title" maxlength="500" required></label>
+            <label>Description<textarea name="description" rows="2"></textarea></label>
+            <label>Due at<input name="due_at" type="datetime-local"></label>
+            <button class="button button-primary" type="submit">Create task</button>
+        </form>
+        <div id="task-completion-fields" class="task-completion-fields" hidden>
+            <label>Completion reason<input id="task-resolution-reason"></label>
+            <label>Completion comment<input id="task-completion-comment"></label>
+        </div>
+    </details>
+    <p class="technical-id">Finding ID: <span id="finding-technical-id"></span></p>
+</aside>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{% static 'frontend/js/dashboard.js' %}"></script>
+{% endblock %}

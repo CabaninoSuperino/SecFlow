@@ -174,6 +174,17 @@ powershell -ExecutionPolicy Bypass -File scripts/demo.ps1 `
 
 В production документация по умолчанию отключена.
 
+## Minimal demo UI
+
+После запуска development Compose откройте <http://localhost:8000/app/login/>.
+Интерфейс построен на Django templates, обычном CSS и vanilla JavaScript; он
+использует существующий JWT API и не заменяет backend RBAC/service layer.
+
+Access и refresh JWT хранятся только в `sessionStorage` текущей вкладки. Это
+осознанный компромисс для локальной portfolio-демонстрации, а не окончательная
+архитектура production frontend. Подробности и ограничения описаны в
+[`docs/FRONTEND.md`](docs/FRONTEND.md).
+
 ## Тесты и coverage
 
 До portfolio-этапа проект содержал 190 тестов с coverage около 88,5%. Полная
@@ -209,6 +220,7 @@ reverse proxy. См. [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) и
 
 - [Архитектура](docs/ARCHITECTURE.md)
 - [Демонстрационный сценарий](docs/DEMO.md)
+- [Minimal demo UI](docs/FRONTEND.md)
 - [Production deployment guide](docs/DEPLOYMENT.md)
 - [Portfolio notes](docs/PORTFOLIO.md)
 - [Release checklist](docs/RELEASE_CHECKLIST.md)

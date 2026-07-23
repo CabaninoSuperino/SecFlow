@@ -7,6 +7,7 @@ from rest_framework.test import APIClient
 
 from auditlog.models import AuditEvent
 from findings.models import Finding
+from findings.serializers import FindingDetailSerializer
 from organizations.models import Membership
 from tests.factories import (
     FindingCommentFactory,
@@ -28,6 +29,17 @@ def authenticated_client(user):
 def transition_url(finding):
     return reverse(
         'finding-transition',
+        kwargs={
+            'organization_id': finding.project.organization_id,
+            'project_id': finding.project_id,
+            'finding_id': finding.pk,
+        },
+    )
+
+
+def detail_url(finding):
+    return reverse(
+        'finding-detail',
         kwargs={
             'organization_id': finding.project.organization_id,
             'project_id': finding.project_id,
@@ -76,6 +88,89 @@ def role_user(finding, role):
         role=role,
     )
     return user
+
+
+@pytest.mark.parametrize(
+    ('status', 'expected'),
+    [
+        (
+            Finding.Status.NEW,
+            {
+                Finding.Status.CONFIRMED,
+                Finding.Status.FALSE_POSITIVE,
+                Finding.Status.ACCEPTED_RISK,
+            },
+        ),
+        (
+            Finding.Status.CONFIRMED,
+            {Finding.Status.FALSE_POSITIVE, Finding.Status.ACCEPTED_RISK},
+        ),
+        (
+            Finding.Status.FIXED,
+            {Finding.Status.VERIFICATION, Finding.Status.REOPENED},
+        ),
+        (
+            Finding.Status.VERIFICATION,
+            {Finding.Status.CLOSED, Finding.Status.REOPENED},
+        ),
+        (Finding.Status.CLOSED, {Finding.Status.REOPENED}),
+    ],
+)
+def test_detail_exposes_role_aware_available_transitions(status, expected):
+    finding = FindingFactory(status=status)
+    analyst = role_user(finding, Membership.Role.ANALYST)
+
+    response = authenticated_client(analyst).get(detail_url(finding))
+
+    assert response.status_code == 200
+    assert set(response.data['available_transitions']) == expected
+    assert finding.status not in response.data['available_transitions']
+    if status == Finding.Status.CLOSED:
+        assert Finding.Status.CONFIRMED not in response.data['available_transitions']
+
+
+def test_available_transitions_change_after_transition():
+    finding = FindingFactory(status=Finding.Status.NEW)
+    analyst = role_user(finding, Membership.Role.ANALYST)
+    client = authenticated_client(analyst)
+
+    before = client.get(detail_url(finding))
+    changed = transition(client, finding, Finding.Status.CONFIRMED)
+    after = client.get(detail_url(finding))
+
+    assert Finding.Status.CONFIRMED in before.data['available_transitions']
+    assert changed.status_code == 200
+    assert Finding.Status.CONFIRMED not in after.data['available_transitions']
+    assert set(after.data['available_transitions']) == {
+        Finding.Status.FALSE_POSITIVE,
+        Finding.Status.ACCEPTED_RISK,
+    }
+
+
+def test_available_transitions_respect_role_and_assignment():
+    finding = FindingFactory(status=Finding.Status.ASSIGNED)
+    assigned_developer = role_user(finding, Membership.Role.DEVELOPER)
+    other_developer = role_user(finding, Membership.Role.DEVELOPER)
+    viewer = role_user(finding, Membership.Role.VIEWER)
+    Finding.objects.filter(pk=finding.pk).update(assigned_to=assigned_developer)
+
+    assigned = authenticated_client(assigned_developer).get(detail_url(finding))
+    other = authenticated_client(other_developer).get(detail_url(finding))
+    read_only = authenticated_client(viewer).get(detail_url(finding))
+
+    assert assigned.data['available_transitions'] == [Finding.Status.IN_PROGRESS]
+    assert other.data['available_transitions'] == []
+    assert read_only.data['available_transitions'] == []
+
+
+def test_available_transitions_field_is_read_only():
+    serializer = FindingDetailSerializer(
+        data={'available_transitions': [Finding.Status.CLOSED]},
+        partial=True,
+    )
+
+    assert serializer.is_valid(), serializer.errors
+    assert 'available_transitions' not in serializer.validated_data
 
 
 def test_analyst_can_confirm_new_finding_and_version_increases():
