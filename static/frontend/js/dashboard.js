@@ -29,44 +29,44 @@ const terminalFindingStatuses = new Set(["CLOSED", "FALSE_POSITIVE", "ACCEPTED_R
 const managerRoles = new Set(["OWNER", "SECURITY_MANAGER"]);
 const commentRoles = new Set(["OWNER", "SECURITY_MANAGER", "ANALYST", "DEVELOPER"]);
 const findingStatusLabels = Object.freeze({
-    NEW: "Новая",
-    CONFIRMED: "Подтверждена",
-    ASSIGNED: "Назначена",
-    IN_PROGRESS: "В работе",
-    FIXED: "Исправлена",
-    VERIFICATION: "На проверке",
-    CLOSED: "Закрыта",
-    FALSE_POSITIVE: "Ложное срабатывание",
-    ACCEPTED_RISK: "Принятый риск",
-    REOPENED: "Переоткрыта",
+    NEW: "New",
+    CONFIRMED: "Confirmed",
+    ASSIGNED: "Assigned",
+    IN_PROGRESS: "In progress",
+    FIXED: "Fixed",
+    VERIFICATION: "Verification",
+    CLOSED: "Closed",
+    FALSE_POSITIVE: "False positive",
+    ACCEPTED_RISK: "Accepted risk",
+    REOPENED: "Reopened",
 });
 const taskStatusLabels = Object.freeze({
-    OPEN: "Открыта",
-    IN_PROGRESS: "В работе",
-    DONE: "Выполнена",
-    CANCELLED: "Отменена",
+    OPEN: "Open",
+    IN_PROGRESS: "In progress",
+    DONE: "Done",
+    CANCELLED: "Cancelled",
 });
 const transitionDescriptions = Object.freeze({
-    CONFIRMED: "Результат сканирования проверен и признан реальной проблемой.",
-    ASSIGNED: "Проблема передана ответственному исполнителю.",
-    IN_PROGRESS: "Ответственный исполнитель начал работу над проблемой.",
-    FIXED: "Исполнитель сообщил об исправлении. Требуется проверка.",
-    VERIFICATION: "Исправление проверяется специалистом безопасности.",
-    CLOSED: "Проблема исправлена и подтверждена проверкой.",
-    FALSE_POSITIVE: "Результат признан ложным срабатыванием.",
-    ACCEPTED_RISK: "Организация временно принимает связанный риск.",
-    REOPENED: "Проблема снова открыта для дальнейшей работы.",
+    CONFIRMED: "The scan result has been reviewed and confirmed as a valid finding.",
+    ASSIGNED: "The finding has been assigned to a responsible team member.",
+    IN_PROGRESS: "The assignee has started working on the finding.",
+    FIXED: "The assignee reported a fix. Verification is required.",
+    VERIFICATION: "The fix is being verified by the security team.",
+    CLOSED: "The fix has been verified and the finding is closed.",
+    FALSE_POSITIVE: "The scan result has been classified as a false positive.",
+    ACCEPTED_RISK: "The organization temporarily accepts the associated risk.",
+    REOPENED: "The finding has been reopened for further work.",
 });
 const transitionButtonLabels = Object.freeze({
-    CONFIRMED: "Подтвердить проблему",
-    ASSIGNED: "Передать в работу",
-    IN_PROGRESS: "Начать работу",
-    FIXED: "Сообщить об исправлении",
-    VERIFICATION: "Отправить на проверку",
-    CLOSED: "Закрыть проблему",
-    FALSE_POSITIVE: "Признать ложным срабатыванием",
-    ACCEPTED_RISK: "Принять риск",
-    REOPENED: "Переоткрыть проблему",
+    CONFIRMED: "Confirm finding",
+    ASSIGNED: "Assign finding",
+    IN_PROGRESS: "Start work",
+    FIXED: "Report fix",
+    VERIFICATION: "Send for verification",
+    CLOSED: "Close finding",
+    FALSE_POSITIVE: "Mark as false positive",
+    ACCEPTED_RISK: "Accept risk",
+    REOPENED: "Reopen finding",
 });
 
 const elements = {
@@ -92,7 +92,7 @@ function setText(id, value) {
 }
 
 function showGlobalError(error) {
-    const message = error instanceof ApiError ? error.message : "Не удалось выполнить запрос.";
+    const message = error instanceof ApiError ? error.message : "Could not complete the request.";
     elements.error.textContent = message;
     elements.error.hidden = false;
     elements.message.hidden = true;
@@ -106,7 +106,7 @@ function showMessage(message) {
 }
 
 function showPanelError(error) {
-    elements.panelError.textContent = error.message || "Не удалось выполнить действие.";
+    elements.panelError.textContent = error.message || "Could not complete the action.";
     elements.panelError.hidden = false;
 }
 
@@ -179,12 +179,12 @@ function appendCell(row, value) {
 }
 
 function organizationPath(suffix = "") {
-    if (!state.organization) throw new ApiError("Сначала выберите Organization.");
+    if (!state.organization) throw new ApiError("Select an organization first.");
     return `/api/organizations/${encodeURIComponent(state.organization.id)}/${suffix}`;
 }
 
 function projectPath(suffix = "") {
-    if (!state.project) throw new ApiError("Сначала выберите Project.");
+    if (!state.project) throw new ApiError("Select a project first.");
     return organizationPath(`projects/${encodeURIComponent(state.project.id)}/${suffix}`);
 }
 
@@ -232,7 +232,7 @@ async function loadMembers() {
 
 async function loadProjects() {
     state.projects = state.organization ? await apiRequest(organizationPath("projects/")) : [];
-    fillSelect(elements.project, state.projects, (item) => item.name, "Нет доступных проектов");
+    fillSelect(elements.project, state.projects, (item) => item.name, "No projects available");
     state.project = state.projects[0] || null;
     if (state.project) elements.project.value = state.project.id;
 }
@@ -298,7 +298,7 @@ function renderSummary() {
         item.append(badge(scan.status));
         latestScans.append(item);
     });
-    if (!state.scans.length) latestScans.append(createElement("p", "muted", "Scans отсутствуют."));
+    if (!state.scans.length) latestScans.append(createElement("p", "muted", "No scans available."));
 
     const latestFindings = document.getElementById("latest-findings");
     latestFindings.replaceChildren();
@@ -310,7 +310,7 @@ function renderSummary() {
         item.append(button, badge(finding.severity, "severity"));
         latestFindings.append(item);
     });
-    if (!state.findings.length) latestFindings.append(createElement("p", "muted", "Findings отсутствуют."));
+    if (!state.findings.length) latestFindings.append(createElement("p", "muted", "No findings available."));
 }
 
 function renderAssets() {
@@ -326,7 +326,7 @@ function renderAssets() {
         appendCell(row, asset.is_active ? "Active" : "Inactive");
         body.append(row);
     });
-    if (!state.assets.length) body.append(emptyRow(6, "Assets отсутствуют."));
+    if (!state.assets.length) body.append(emptyRow(6, "No assets available."));
 }
 
 function renderScans() {
@@ -342,7 +342,7 @@ function renderScans() {
         appendCell(row, scan.error_message || "—");
         body.append(row);
     });
-    if (!state.scans.length) body.append(emptyRow(6, "Scans отсутствуют."));
+    if (!state.scans.length) body.append(emptyRow(6, "No scans available."));
 }
 
 function filteredFindings() {
@@ -374,7 +374,7 @@ function renderFindings() {
         appendCell(row, finding.version);
         body.append(row);
     });
-    if (!filteredFindings().length) body.append(emptyRow(8, "Findings не найдены."));
+    if (!filteredFindings().length) body.append(emptyRow(8, "No findings found."));
 }
 
 function renderNotifications() {
@@ -399,7 +399,7 @@ function renderNotifications() {
         row.append(actionCell);
         body.append(row);
     });
-    if (!notifications.length) body.append(emptyRow(6, "Уведомления отсутствуют."));
+    if (!notifications.length) body.append(emptyRow(6, "No notifications available."));
 }
 
 function jsonPre(value) {
@@ -422,7 +422,7 @@ function renderAudit() {
         appendCell(row, event.request_id || "—");
         body.append(row);
     });
-    if (!state.audit.length) body.append(emptyRow(7, "Audit events отсутствуют."));
+    if (!state.audit.length) body.append(emptyRow(7, "No audit events available."));
 }
 
 function renderSla() {
@@ -436,7 +436,7 @@ function renderSla() {
         appendCell(row, policy.is_active ? "Active" : "Inactive");
         body.append(row);
     });
-    if (!state.sla.length) body.append(emptyRow(4, "SLA policies отсутствуют."));
+    if (!state.sla.length) body.append(emptyRow(4, "No SLA policies available."));
 }
 
 function renderAll() {
@@ -473,7 +473,7 @@ function resetFindingActionForms() {
     const transitionForm = document.getElementById("transition-form");
     const transitionSelect = transitionForm.elements.status;
     transitionSelect.replaceChildren();
-    const placeholder = createElement("option", "", "Выберите следующий статус");
+    const placeholder = createElement("option", "", "Select the next status");
     placeholder.value = "";
     placeholder.selected = true;
     transitionSelect.append(placeholder);
@@ -482,9 +482,9 @@ function resetFindingActionForms() {
     document.getElementById("transition-risk-expiry-field").hidden = true;
     transitionForm.elements.resolution_reason.required = false;
     transitionForm.elements.accepted_risk_expires_at.required = false;
-    document.getElementById("transition-helper").textContent = "Доступные действия загружаются с backend.";
+    document.getElementById("transition-helper").textContent = "Available actions are loaded from the backend.";
     const submit = document.getElementById("transition-submit");
-    submit.textContent = "Применить переход";
+    submit.textContent = "Apply transition";
     submit.disabled = true;
 }
 
@@ -506,10 +506,10 @@ function updateTransitionControls() {
     if (!showRiskExpiry) riskInput.value = "";
 
     document.getElementById("transition-helper").textContent = status
-        ? transitionDescriptions[status] || "Backend проверит допустимость выбранного перехода."
-        : (form.elements.status.disabled ? "Нет доступных переходов." : "Выберите следующее действие.");
+        ? transitionDescriptions[status] || "The backend will validate the selected transition."
+        : (form.elements.status.disabled ? "No transitions available." : "Select the next action.");
     const submit = document.getElementById("transition-submit");
-    submit.textContent = transitionButtonLabels[status] || "Применить переход";
+    submit.textContent = transitionButtonLabels[status] || "Apply transition";
     submit.disabled = !status || form.elements.status.disabled || submit.dataset.busy === "true";
 }
 
@@ -519,7 +519,7 @@ function renderTransitionControls(finding) {
     select.replaceChildren();
     const transitions = Array.isArray(finding.available_transitions) ? finding.available_transitions : [];
     if (!transitions.length) {
-        const empty = createElement("option", "", "Нет доступных переходов");
+        const empty = createElement("option", "", "No transitions available");
         empty.value = "";
         empty.selected = true;
         select.append(empty);
@@ -528,7 +528,7 @@ function renderTransitionControls(finding) {
         return;
     }
 
-    const placeholder = createElement("option", "", "Выберите следующий статус");
+    const placeholder = createElement("option", "", "Select the next status");
     placeholder.value = "";
     placeholder.selected = true;
     placeholder.disabled = true;
@@ -546,7 +546,7 @@ function renderTransitionControls(finding) {
 function renderFindingDetail(finding) {
     const container = document.getElementById("finding-detail");
     container.replaceChildren(
-        detailField("Severity", finding.severity), detailField("Статус", findingStatusLabel(finding.status)),
+        detailField("Severity", finding.severity), detailField("Status", findingStatusLabel(finding.status)),
         detailField("Asset", assetLabel(finding.asset_id)), detailField("Assigned", memberLabel(finding.assigned_to_id)),
         detailField("Protocol", finding.protocol), detailField("Port", finding.port),
         detailField("Endpoint", finding.endpoint, true), detailField("Description", finding.description, true),
@@ -574,7 +574,7 @@ function renderComments(comments) {
         card.append(header, createElement("p", "", comment.body));
         list.append(card);
     });
-    if (!comments.length) list.append(createElement("p", "muted", "Комментариев пока нет."));
+    if (!comments.length) list.append(createElement("p", "muted", "No comments yet."));
 }
 
 function taskActionButton(task, action, label, style = "button-secondary") {
@@ -600,22 +600,22 @@ function renderTasks(tasks, finding) {
         const header = createElement("div", "item-card-header");
         header.append(createElement("strong", "", task.title), badge(task.status, "status", taskStatusLabel(task.status)));
         card.append(header);
-        card.append(createElement("p", "", task.description || "Без описания"));
+        card.append(createElement("p", "", task.description || "No description"));
         card.append(createElement("p", "muted", `Assignee: ${memberLabel(task.assigned_to_id)} · Due: ${formatDate(task.due_at)}`));
         const actions = createElement("div", "item-actions");
         if (task.status === "OPEN" && finding.status === "ASSIGNED" && canWorkTask(task, finding)) {
-            actions.append(taskActionButton(task, "start", "Начать"));
+            actions.append(taskActionButton(task, "start", "Start"));
         }
         if (task.status === "IN_PROGRESS" && finding.status === "IN_PROGRESS" && canWorkTask(task, finding)) {
-            actions.append(taskActionButton(task, "complete", "Завершить", "button-primary"));
+            actions.append(taskActionButton(task, "complete", "Complete", "button-primary"));
         }
         if (["OPEN", "IN_PROGRESS"].includes(task.status) && currentUserHasRole(managerRoles)) {
-            actions.append(taskActionButton(task, "cancel", "Отменить", "button-danger"));
+            actions.append(taskActionButton(task, "cancel", "Cancel", "button-danger"));
         }
         if (actions.childElementCount) card.append(actions);
         list.append(card);
     });
-    if (!tasks.length) list.append(createElement("p", "muted", "Remediation tasks отсутствуют."));
+    if (!tasks.length) list.append(createElement("p", "muted", "No remediation tasks yet."));
 }
 
 function renderFindingActionForms(finding, tasks) {
@@ -669,7 +669,7 @@ async function openFinding(findingId) {
     state.currentFinding = { id: findingId };
     elements.panel.hidden = false;
     elements.backdrop.hidden = false;
-    setText("finding-panel-title", "Загрузка…");
+    setText("finding-panel-title", "Loading…");
     document.getElementById("finding-detail").replaceChildren();
     document.getElementById("comments-list").replaceChildren();
     document.getElementById("tasks-list").replaceChildren();
@@ -726,7 +726,7 @@ async function handleFindingActionError(error, findingId) {
             showPanelError(refreshError);
             return;
         }
-        showPanelError(new ApiError("Finding была изменена другим пользователем. Данные обновлены.", 409));
+        showPanelError(new ApiError("This finding was changed by another user. The latest data has been loaded.", 409));
         return;
     }
     showPanelError(error);
@@ -736,7 +736,7 @@ async function runVersionedFindingAction(endpointSuffix, method, bodyBuilder, bu
     if (!state.currentFinding) return;
     const findingId = state.currentFinding.id;
     const findingSnapshot = state.currentFinding;
-    return withActionButton(button, "Сохранение…", async () => {
+    return withActionButton(button, "Saving…", async () => {
         try {
             clearErrors();
             const body = bodyBuilder(findingSnapshot);
@@ -746,7 +746,7 @@ async function runVersionedFindingAction(endpointSuffix, method, bodyBuilder, bu
             });
             await refreshFindingDetail(findingId);
             await refreshFindingsAfterAction();
-            showMessage("Finding обновлён.");
+            showMessage("Finding updated.");
             return true;
         } catch (error) {
             await handleFindingActionError(error, findingId);
@@ -759,7 +759,7 @@ async function performTaskAction(taskId, action, button) {
     if (!state.currentFinding) return;
     const findingId = state.currentFinding.id;
     const version = state.currentFinding.version;
-    return withActionButton(button, "Сохранение…", async () => {
+    return withActionButton(button, "Saving…", async () => {
         try {
             clearErrors();
             const payload = { version };
@@ -842,7 +842,7 @@ function bindEvents() {
     });
     document.getElementById("logout-button").addEventListener("click", logout);
     document.getElementById("refresh-button").addEventListener("click", async () => {
-        try { await loadAllData(); showMessage("Данные обновлены."); } catch (error) { showGlobalError(error); }
+        try { await loadAllData(); showMessage("Data refreshed."); } catch (error) { showGlobalError(error); }
     });
     elements.organization.addEventListener("change", async () => {
         stopAllScanPolling();
@@ -889,7 +889,7 @@ function bindEvents() {
             form.reset();
             state.assets = await apiRequest(projectPath("assets/"));
             renderAssets(); renderFindings(); renderSummary();
-            showMessage("Asset создан.");
+            showMessage("Asset created.");
         } catch (error) { showGlobalError(error); }
     });
 
@@ -899,13 +899,13 @@ function bindEvents() {
         const fileInput = document.getElementById("scan-file");
         const file = fileInput.files[0];
         if (!file || !file.name.toLocaleLowerCase().endsWith(".json")) {
-            showGlobalError(new ApiError("Выберите один JSON-файл."));
+            showGlobalError(new ApiError("Select one JSON file."));
             return;
         }
         const data = new FormData();
         data.append("file", file, file.name);
         try {
-            document.getElementById("scan-upload-status").textContent = "Загрузка…";
+            document.getElementById("scan-upload-status").textContent = "Uploading…";
             const scan = await apiRequest(projectPath("scans/"), { method: "POST", body: data });
             state.scans.unshift(scan);
             renderScans(); renderSummary();
@@ -924,15 +924,15 @@ function bindEvents() {
         const comment = data.get("comment").trim();
         const expires = toIsoDateTime(data.get("accepted_risk_expires_at"));
         if (!status) {
-            showPanelError(new ApiError("Выберите доступный переход."));
+            showPanelError(new ApiError("Select an available transition."));
             return;
         }
         if (["FALSE_POSITIVE", "ACCEPTED_RISK"].includes(status) && !reason) {
-            showPanelError(new ApiError("Укажите причину решения."));
+            showPanelError(new ApiError("Enter a resolution reason."));
             return;
         }
         if (status === "ACCEPTED_RISK" && (!expires || new Date(expires).getTime() <= Date.now())) {
-            showPanelError(new ApiError("Дата принятия риска должна находиться в будущем."));
+            showPanelError(new ApiError("The accepted risk expiration must be in the future."));
             return;
         }
         await runVersionedFindingAction("transition/", "POST", (fresh) => {
@@ -958,7 +958,7 @@ function bindEvents() {
         const data = new FormData(event.currentTarget);
         const clear = data.get("clear_deadline") === "on";
         const dueAt = clear ? null : toIsoDateTime(data.get("due_at"));
-        if (!clear && !dueAt) { showPanelError(new ApiError("Укажите deadline или выберите очистку.")); return; }
+        if (!clear && !dueAt) { showPanelError(new ApiError("Enter a deadline or select Clear deadline.")); return; }
         await runVersionedFindingAction(
             "deadline/",
             "PATCH",
@@ -973,11 +973,11 @@ function bindEvents() {
         const body = new FormData(form).get("body").trim();
         const findingId = state.currentFinding.id;
         const button = form.querySelector("button[type='submit']");
-        await withActionButton(button, "Сохранение…", async () => {
+        await withActionButton(button, "Saving…", async () => {
             try {
                 await apiRequest(findingDetailPath(findingId, "comments/"), { method: "POST", body: JSON.stringify({ body }) });
                 await refreshFindingDetail(findingId);
-                showMessage("Комментарий добавлен.");
+                showMessage("Comment added.");
             } catch (error) {
                 await handleFindingActionError(error, findingId);
             }
@@ -1009,7 +1009,7 @@ async function initialize() {
         state.user = await apiRequest("/api/auth/me/");
         elements.user.textContent = state.user.email ? `${state.user.username} · ${state.user.email}` : state.user.username;
         state.organizations = await apiRequest("/api/organizations/");
-        fillSelect(elements.organization, state.organizations, (item) => item.name, "Нет доступных организаций");
+        fillSelect(elements.organization, state.organizations, (item) => item.name, "No organizations available");
         state.organization = state.organizations[0] || null;
         if (state.organization) elements.organization.value = state.organization.id;
         await Promise.all([loadProjects(), loadMembers()]);

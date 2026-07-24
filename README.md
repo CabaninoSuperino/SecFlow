@@ -1,241 +1,426 @@
 # SecFlow
 
-> Место для badges после публикации репозитория: CI, coverage и container image.
-> Здесь намеренно нет ссылок с выдуманными GitHub owner/repository.
+SecFlow is a multi-tenant vulnerability management platform built with Django
+REST Framework, PostgreSQL, Redis, and Celery. It imports scanner reports
+asynchronously, deduplicates findings, manages remediation workflows, enforces
+SLA deadlines, and preserves a complete audit trail.
 
-SecFlow — backend MVP для централизованной загрузки результатов проверок
-безопасности и управления жизненным циклом уязвимостей. Проект решает проблему
-разрозненных scan-отчётов: связывает наблюдения с tenant, проектом и активом,
-дедуплицирует Finding и сохраняет историю повторных обнаружений.
+SecFlow is not a vulnerability scanner. It is a portfolio-ready backend and
+minimal browser interface for consolidating scanner output and coordinating the
+work required to validate, assign, remediate, verify, and close findings.
 
-SecFlow предназначен для демонстрации архитектуры multi-tenant security workflow,
-RBAC, асинхронного импорта и эксплуатационной подготовки Django API. Это не
-сертифицированный продукт и не заявляет соответствие отраслевым стандартам.
+## Key features
 
-## Основные возможности
+- strict organization-level tenant isolation through active memberships;
+- role-based access control for `OWNER`, `SECURITY_MANAGER`, `ANALYST`,
+  `DEVELOPER`, and `VIEWER`;
+- projects and normalized asset inventory;
+- asynchronous JSON report processing with Celery;
+- SHA-256 report deduplication per project;
+- fingerprint-based Finding deduplication with `ScanOccurrence` history;
+- controlled Finding workflow with version-based optimistic locking;
+- remediation tasks and append-only Finding comments through the public API;
+- SLA policies, Celery Beat checks, and in-application notifications;
+- application audit events with request IDs and sensitive-field redaction;
+- JWT rotation, refresh-token blacklisting, and API throttling;
+- Redis-backed production cache and private scan media;
+- liveness, readiness, OpenAPI, Swagger UI, and ReDoc endpoints;
+- a minimal English browser UI built with Django templates, CSS, and vanilla
+  JavaScript;
+- development and production Docker Compose configurations.
 
-- организации и memberships с tenant-scoped доступом;
-- проекты, активы, Scan, Finding и ScanOccurrence;
-- асинхронный импорт собственного JSON-формата через Celery;
-- fingerprint-дедупликация и безопасная повторная обработка задач;
-- контролируемый Finding workflow с optimistic locking;
-- assignment, RemediationTask и неизменяемые комментарии;
-- SLA-политики, Celery Beat и внутренние уведомления;
-- прикладной AuditLog с request ID и redaction чувствительных полей;
-- JWT rotation и blacklist refresh-токенов;
-- OpenAPI, Swagger UI, health endpoints и production simulation.
+## Screenshots
 
-## Технологический стек
+Screenshots are not committed yet, so this README intentionally contains no
+broken image links. Recommended publication assets are:
 
-- Python 3.13, Django 5.2, Django REST Framework;
-- PostgreSQL 17;
-- Redis 7, Celery, django-celery-beat;
-- SimpleJWT, django-filter, drf-spectacular;
-- pytest, coverage, Ruff и Bandit;
-- Docker Compose, Gunicorn, Nginx и GitHub Actions.
+- `docs/images/dashboard.png`
+- `docs/images/findings.png`
+- `docs/images/finding-detail.png`
 
-## Архитектура
+## Architecture
 
 ```mermaid
 flowchart LR
-    Client["API client / Swagger"] --> API["DRF API"]
+    Browser["Browser UI"] --> API["Django REST Framework"]
+    Client["API client / Swagger"] --> API
     API --> Services["Service layer\nRBAC + transactions"]
     Services --> DB[(PostgreSQL)]
-    API --> Redis[(Redis)]
-    API --> Queue["Celery queue"]
+    API --> Cache[(Redis cache)]
+    API --> Queue["Celery broker"]
     Queue --> Worker["Celery worker"]
-    Worker --> Services
     Beat["Celery Beat"] --> Queue
+    Worker --> Services
     API --> Media["Private scan media"]
     Worker --> Media
+    Nginx["Nginx (production)"] --> API
+    Nginx --> Static["Collected static files"]
 ```
 
-Подробные компоненты, сущности, последовательности и production deployment
-описаны в [архитектурной документации](docs/ARCHITECTURE.md).
+`Organization` is the tenant boundary. Access to projects and their assets,
+scans, findings, tasks, SLA policies, notifications, and audit events is always
+resolved through an active membership. Mutating service functions repeat the
+permission checks and use transactions rather than relying only on HTTP
+queryset filtering.
 
-## Multi-tenancy
+See [Architecture](docs/ARCHITECTURE.md) for the component, data, and sequence
+diagrams.
 
-`Organization` — граница tenant. Пользователь получает доступ через активный
-`Membership`; Project и все вложенные Asset, Scan, Finding, SLA policy и
-AuditEvent выбираются только внутри организации из URL и активного membership.
-Сервисный слой повторно проверяет роль при изменениях, а не полагается только на
-фильтрацию queryset.
+## Technology
 
-### Краткая матрица RBAC
+- Python 3.13
+- Django 5.2 and Django REST Framework
+- PostgreSQL 17
+- Redis 7
+- Celery and django-celery-beat
+- SimpleJWT, django-filter, and drf-spectacular
+- pytest, coverage, Ruff, and Bandit
+- Docker Compose
+- Gunicorn and Nginx for the production stack
+- GitHub Actions and GitHub Container Registry
 
-| Роль | Просмотр tenant-данных | Project и Asset | Scan upload | Finding workflow | Memberships / SLA |
-|---|---:|---|---:|---|---|
-| OWNER | Да | Управление | Да | Полное управление | Управление |
-| SECURITY_MANAGER | Да | Управление | Да | Полное управление | SLA; без управления owners |
-| ANALYST | Да | Создание/изменение Asset | Да | Аналитические переходы и комментарии | Нет |
-| DEVELOPER | Да | Только чтение | Нет | Назначенные remediation-переходы и комментарии | Нет |
-| VIEWER | Да | Только чтение | Нет | Только чтение | Нет |
+## Quick local start
 
-Точные разрешения и допустимые переходы зафиксированы в service layer и тестах.
-Последнего активного `OWNER` нельзя удалить или понизить в роли.
+Clone the repository and enter its directory:
 
-## Scan import pipeline
-
-```mermaid
-flowchart LR
-    Upload["POST multipart JSON"] --> Validate["Size, extension, MIME, SHA-256"]
-    Validate --> Store["Private media + Scan QUEUED"]
-    Store --> Celery["Celery process_scan"]
-    Celery --> Parse["Parse asset and findings"]
-    Parse --> Fingerprint["Build fingerprint"]
-    Fingerprint --> Upsert["Create / update / ignore Finding"]
-    Upsert --> Occurrence["Create ScanOccurrence"]
-    Occurrence --> Result["COMPLETED / PARTIALLY_COMPLETED / FAILED"]
+```powershell
+$RepositoryUrl = Read-Host "GitHub repository URL"
+git clone $RepositoryUrl SecFlow
+Set-Location SecFlow
 ```
 
-Поддерживается только собственный JSON-формат SecFlow. Готовые парсеры реальных
-отчётов Nessus, OpenVAS или Burp в MVP отсутствуют. Валидный пример находится в
-[`examples/secflow-demo-scan.json`](examples/secflow-demo-scan.json).
+Create the untracked local environment file:
 
-## Finding workflow
+```powershell
+Copy-Item .env.example .env
+```
 
-Основной путь: `NEW → CONFIRMED → ASSIGNED → IN_PROGRESS → FIXED → VERIFICATION
-→ CLOSED`. Также поддерживаются `FALSE_POSITIVE`, `ACCEPTED_RISK` и повторное
-открытие. Изменяющие запросы передают текущую `version`; устаревшая версия
-возвращает conflict вместо перезаписи параллельного изменения.
+On a POSIX shell, use `cp .env.example .env` instead. Edit `.env` before
+starting the containers. At minimum, replace the local
+`DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD`, and `DEMO_PASSWORD` placeholders.
+Do not commit `.env`.
 
-## Безопасность
-
-- tenant isolation применяется в HTTP и service layers;
-- транзакции, `select_for_update` и PostgreSQL constraints защищают инварианты;
-- исходные Scan JSON хранятся как private media и не раздаются Nginx;
-- access JWT короткоживущие, refresh JWT ротируются и помещаются в blacklist;
-- production запрещает `DEBUG`, небезопасный secret, wildcard hosts и LocMem cache;
-- логирование и AuditLog редактируют чувствительные поля;
-- liveness отделён от readiness PostgreSQL/Redis.
-
-AuditLog защищён прикладными запретами update/delete, но не является
-криптографически неизменяемым журналом. Порядок сообщения об уязвимостях описан в
-[`SECURITY.md`](SECURITY.md).
-
-## Быстрый запуск через Docker
-
-Создайте локальный `.env` из `.env.example`, замените placeholder-пароли и затем:
+Build and start the development stack:
 
 ```powershell
 docker compose build
 docker compose up -d
-docker compose exec web python manage.py migrate
-docker compose exec web python manage.py ensure_periodic_tasks
 ```
 
-Проверка состояния:
+The development Compose file does not run migrations, static collection, or
+periodic-task setup automatically. Run the required one-off commands:
+
+```powershell
+docker compose exec web python manage.py migrate
+docker compose exec web python manage.py ensure_periodic_tasks
+docker compose exec web python manage.py seed_demo_data
+```
+
+Verify service and dependency health:
 
 ```powershell
 docker compose ps
 docker compose exec web python manage.py check
 ```
 
-Остановка без удаления данных:
+Stop the local stack without deleting its data:
 
 ```powershell
 docker compose down
 ```
 
-> `docker compose down -v` удаляет локальные PostgreSQL, Redis и media volumes.
+Do not use `docker compose down -v` as a normal stop command. It deletes the
+local PostgreSQL, Redis, and private-media volumes.
 
-## Demo data
+## Demo data and login
 
-Задайте `DEMO_PASSWORD` в локальном `.env`, затем выполните команду дважды —
-результат должен остаться идемпотентным:
+`seed_demo_data` creates a deterministic demo organization, project, five
+membership roles, assets, findings in different states, one remediation task,
+SLA policies, and notifications. The command is idempotent and can be run
+again to restore the deterministic demo users:
 
 ```powershell
-docker compose exec web python manage.py seed_demo_data
 docker compose exec web python manage.py seed_demo_data
 ```
 
-Создаются роли `demo-owner`, `demo-security-manager`, `demo-analyst`,
-`demo-developer` и `demo-viewer`. Пароль не хранится в документации и берётся
-только из `DEMO_PASSWORD`. Полный ручной сценарий приведён в
-[`docs/DEMO.md`](docs/DEMO.md).
+Demo browser credentials:
 
-Для автоматизированного read/upload flow на Windows:
+- username: `demo-owner`
+- password: the `DEMO_PASSWORD` value from the local `.env`
+
+Never put the password in source code, documentation, command output, or Git.
+Use a unique value and do not reuse the local demo password in any other
+environment.
+
+Open <http://localhost:8000/app/login/> to sign in. The dashboard is available
+at <http://localhost:8000/app/>.
+
+The repository also includes API demo helpers. Load the same local
+`DEMO_PASSWORD` into the calling shell without echoing it, then run:
 
 ```powershell
-$env:DEMO_PASSWORD = Read-Host "Demo password"
 powershell -ExecutionPolicy Bypass -File scripts/demo.ps1 `
-  -Username demo-owner -Password $env:DEMO_PASSWORD
+  -Username demo-owner
 ```
 
-Скрипт не выводит JWT и не сохраняет его на диск.
+For Bash, run `./scripts/demo.sh`. Both scripts read `DEMO_PASSWORD` from the
+environment, keep JWTs in memory, and do not print them. See the full
+[demo walkthrough](docs/DEMO.md).
 
-## Swagger и API schema
+## Scan reports
 
-В development при `DJANGO_ENABLE_API_DOCS=True` доступны:
+The current importer accepts the SecFlow demonstration JSON format. A complete
+valid example is available at
+[`examples/secflow-demo-scan.json`](examples/secflow-demo-scan.json). Its
+top-level structure is:
 
-- Swagger UI: <http://localhost:8000/api/docs/>;
-- OpenAPI schema: <http://localhost:8000/api/schema/>;
-- ReDoc: <http://localhost:8000/api/redoc/>.
+```json
+{
+  "scanner": "scanner-name",
+  "asset": {
+    "name": "Asset name",
+    "asset_type": "IP_ADDRESS",
+    "identifier": "192.0.2.10",
+    "criticality": "HIGH",
+    "internet_exposed": true
+  },
+  "findings": [
+    {
+      "external_id": "SCANNER-001",
+      "title": "Example finding",
+      "severity": "HIGH",
+      "protocol": "tcp",
+      "port": 443,
+      "endpoint": "https://192.0.2.10"
+    }
+  ]
+}
+```
 
-В production документация по умолчанию отключена.
+Deduplication happens at two different levels:
 
-## Minimal demo UI
+1. The uploaded file is hashed with SHA-256. Uploading the exact same report
+   again to the same project is rejected as a duplicate Scan.
+2. A changed report receives a new Scan, but each imported Finding is matched
+   by a normalized fingerprint derived from project, asset, scanner identity,
+   external ID or title, protocol, port, and endpoint.
 
-После запуска development Compose откройте <http://localhost:8000/app/login/>.
-Интерфейс построен на Django templates, обычном CSS и vanilla JavaScript; он
-использует существующий JWT API и не заменяет backend RBAC/service layer.
+A fingerprint match updates the existing Finding, increments its detection
+history, and creates a new `ScanOccurrence` instead of creating another copy.
+A rediscovered `CLOSED` Finding is moved to `REOPENED` by the current scan
+processing logic.
 
-Access и refresh JWT хранятся только в `sessionStorage` текущей вкладки. Это
-осознанный компромисс для локальной portfolio-демонстрации, а не окончательная
-архитектура production frontend. Подробности и ограничения описаны в
-[`docs/FRONTEND.md`](docs/FRONTEND.md).
+## Finding workflow
 
-## Тесты и coverage
+The primary remediation path is:
 
-До portfolio-этапа проект содержал 190 тестов с coverage около 88,5%. Полная
-проверка:
+```text
+NEW
+  → CONFIRMED
+  → ASSIGNED
+  → IN_PROGRESS
+  → FIXED
+  → VERIFICATION
+  → CLOSED
+```
+
+Alternative states:
+
+- `FALSE_POSITIVE` records that the scanner result is not a valid issue and
+  requires a resolution reason.
+- `ACCEPTED_RISK` records a time-bounded risk acceptance with a reason and
+  future expiration date.
+- `REOPENED` returns a previously closed, fixed, or verification-stage Finding
+  to active remediation.
+
+Mutating requests include the current Finding `version`. A stale version
+returns HTTP `409 Conflict` instead of overwriting another update. The backend
+calculates available transitions from the current state, active membership,
+role, assignment, and assignee; the browser UI does not maintain a second
+workflow table.
+
+## Roles and permissions
+
+| Role | Tenant data | Projects | Assets | Scan upload | Finding workflow | Memberships / SLA |
+|---|---|---|---|---|---|---|
+| `OWNER` | Read | Manage | Manage | Yes | Full management | Manage |
+| `SECURITY_MANAGER` | Read | Manage | Manage | Yes | Full management | SLA management; no membership administration |
+| `ANALYST` | Read | Read | Create and update | Yes | Analytical transitions and comments | No |
+| `DEVELOPER` | Read | Read | Read | No | Assigned transitions, tasks, and comments | No |
+| `VIEWER` | Read | Read | Read | No | Read only | No |
+
+The last active `OWNER` cannot be removed or demoted. Service-layer checks and
+tests are the source of truth for exact permissions.
+
+## Browser and API URLs
+
+The development server exposes the following real routes:
+
+| Purpose | URL |
+|---|---|
+| Browser login | <http://localhost:8000/app/login/> |
+| Browser dashboard | <http://localhost:8000/app/> |
+| JWT token endpoint | <http://localhost:8000/api/auth/token/> |
+| Swagger UI | <http://localhost:8000/api/docs/> |
+| OpenAPI schema | <http://localhost:8000/api/schema/> |
+| ReDoc | <http://localhost:8000/api/redoc/> |
+| Django admin | <http://localhost:8000/admin/> |
+| Backward-compatible readiness | <http://localhost:8000/api/health/> |
+| Liveness | <http://localhost:8000/api/health/live/> |
+| Readiness | <http://localhost:8000/api/health/ready/> |
+
+There is no standalone API root view at `/api/`. Tenant API resources begin
+under `/api/organizations/`, and notifications begin under
+`/api/notifications/`. API documentation routes are enabled only when
+`DJANGO_ENABLE_API_DOCS=True`; they are disabled by default in production.
+The Django admin requires a staff account.
+
+## Minimal browser frontend
+
+The browser frontend uses Django templates, ordinary CSS, and vanilla
+JavaScript. It is not a separate SPA framework application. It consumes the
+same backend API and permissions as other clients.
+
+Access and refresh JWTs are stored only in the current tab's `sessionStorage`.
+The client attempts one access-token refresh after HTTP 401 and clears its
+session on refresh failure or logout. Finding Detail reloads the Finding,
+comments, and remediation tasks after mutations and refreshes stale data after
+HTTP 409 without retrying the failed action.
+
+See [Frontend notes](docs/FRONTEND.md) for implementation details and security
+trade-offs.
+
+## Tests and quality checks
+
+The full suite currently passes with **219 tests** and **88.65% coverage**.
+Coverage reporting and the 80% threshold are configured in the repository, so
+the regular pytest command is also the coverage run:
 
 ```powershell
 docker compose exec web pytest
-docker compose exec web python -m ruff check .
-docker compose exec web python manage.py makemigrations --check --dry-run
-docker compose exec web python manage.py spectacular --file /tmp/secflow-schema.yml --validate
 ```
 
-Порог coverage зафиксирован на 80%. CI также проверяет Django, migration drift,
-whitespace и OpenAPI.
-
-## Production simulation
-
-Production Compose предназначен для локальной проверки архитектуры, а не для
-автоматического deployment:
+Run the remaining checks with:
 
 ```powershell
-docker compose -f compose.prod.yaml --env-file .env.production.example config
-docker compose -f compose.prod.yaml --env-file .env.production.example build
-docker compose -f compose.prod.yaml --env-file .env.production.example up -d
+docker compose exec web python -m ruff check .
+docker compose exec web python manage.py check
+docker compose exec web python manage.py makemigrations --check --dry-run
+docker compose exec web python manage.py spectacular `
+  --file /tmp/secflow-schema.yml --validate
+docker compose exec web python manage.py collectstatic --noinput
+git diff --check
 ```
 
-Nginx публикуется только на `127.0.0.1:8080`; web запускается через Gunicorn и не
-публикует порт напрямую. Настоящий HTTPS должен завершаться на доверенном внешнем
-reverse proxy. См. [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) и
-[`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md).
+CI runs PostgreSQL and Redis services, applies migrations, checks migration
+drift, runs pytest with coverage, Ruff, Django checks, whitespace checks, and
+OpenAPI validation.
 
-## Документация
+## Production deployment
 
-- [Архитектура](docs/ARCHITECTURE.md)
-- [Демонстрационный сценарий](docs/DEMO.md)
-- [Minimal demo UI](docs/FRONTEND.md)
-- [Production deployment guide](docs/DEPLOYMENT.md)
+The production stack in `compose.prod.yaml` contains:
+
+- Nginx bound to `127.0.0.1:8080`;
+- Gunicorn web workers;
+- PostgreSQL;
+- Redis for Celery and the shared Django cache;
+- Celery worker and Celery Beat;
+- separate static and private scan-media volumes;
+- container health checks.
+
+Create an untracked production environment file and replace every placeholder:
+
+```bash
+cp .env.production.example .env.production
+chmod 600 .env.production
+```
+
+Validate and build the configuration:
+
+```bash
+docker compose -f compose.prod.yaml --env-file .env.production config
+docker compose -f compose.prod.yaml --env-file .env.production build --pull
+```
+
+Production containers do not run release operations automatically. Execute
+them once before starting or updating services:
+
+```bash
+docker compose -f compose.prod.yaml --env-file .env.production run --rm web python manage.py migrate
+docker compose -f compose.prod.yaml --env-file .env.production run --rm web python manage.py collectstatic --noinput
+docker compose -f compose.prod.yaml --env-file .env.production run --rm web python manage.py ensure_periodic_tasks
+docker compose -f compose.prod.yaml --env-file .env.production up -d
+```
+
+Before any non-local use:
+
+- generate strong, unique Django, database, and demo secrets;
+- set real `DJANGO_ALLOWED_HOSTS` and HTTPS CSRF trusted origins;
+- configure a trusted external HTTPS terminator;
+- enable secure cookies, SSL redirect, HSTS, and proxy SSL handling only after
+  validating the proxy topology;
+- keep `.env.production` out of Git and restrict host access;
+- configure tested PostgreSQL and private-media backups.
+
+The Compose setup is a provider-neutral production simulation, not a managed
+cloud deployment. It does not include Terraform, Kubernetes, TLS termination,
+or a hosting workflow. Tagged and manually dispatched GitHub Actions builds
+can publish `Dockerfile.prod` images to GHCR, but they do not deploy them.
+
+See the [production deployment guide](docs/DEPLOYMENT.md) and
+[release checklist](docs/RELEASE_CHECKLIST.md).
+
+## Security notes
+
+- tenant isolation is enforced in HTTP querysets and service-layer checks;
+- PostgreSQL constraints, transactions, and `select_for_update` protect data
+  invariants;
+- JWT refresh tokens rotate and are blacklisted after rotation;
+- API throttles cover registration, token issuance, and password changes;
+- application audit events capture security-relevant changes;
+- log filters redact sensitive keys and preserve request IDs;
+- development and production application containers run as non-root users;
+- uploaded reports remain private media and are not served by Nginx;
+- production requires a shared Redis cache;
+- optimistic locking prevents silent concurrent Finding overwrites.
+
+These controls do not imply formal certification, a completed penetration test,
+or absolute security. Review [SECURITY.md](SECURITY.md) before reporting a
+vulnerability.
+
+## Current limitations
+
+- SecFlow does not scan networks, hosts, or applications by itself.
+- The importer supports the SecFlow demonstration JSON format, not production
+  Nessus, OpenVAS, Nuclei, or Burp parsers.
+- There is no external CVE, CWE, CVSS, or threat-intelligence enrichment.
+- The browser frontend is deliberately minimal and has no SPA router, offline
+  mode, pagination, or production-grade browser automation suite.
+- Notifications are internal only; there is no email or SMS delivery.
+- The audit log is application-level append-only behavior, not a
+  cryptographically immutable ledger.
+- The project is a portfolio/demo-ready implementation, not a turnkey SaaS
+  product. Public operation requires environment-specific deployment work and
+  an independent security review.
+
+## Possible future directions
+
+The following items are potential extensions, not implemented features:
+
+- Nuclei report parsing;
+- Nessus and OpenVAS imports;
+- CVE, CWE, and CVSS enrichment;
+- scan-to-scan diff views;
+- contextual risk scoring;
+- report generation;
+- external ticketing, webhook, and messaging integrations.
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Demo walkthrough](docs/DEMO.md)
+- [Frontend notes](docs/FRONTEND.md)
+- [Production deployment](docs/DEPLOYMENT.md)
 - [Portfolio notes](docs/PORTFOLIO.md)
 - [Release checklist](docs/RELEASE_CHECKLIST.md)
 - [Security policy](SECURITY.md)
-
-## Ограничения MVP
-
-- нет frontend, OAuth, password recovery и email verification;
-- импортируется только собственный SecFlow JSON;
-- нет реальных scanner integrations, webhooks, API keys и платежей;
-- уведомления внутренние, без email/SMS delivery;
-- AuditLog не является криптографически неизменяемым;
-- DRF throttling дополняет, но не заменяет perimeter rate limiting;
-- production Compose не включает TLS и не выполняет deployment;
-- проект не заявляет сертификацию или соответствие SOC 2, ISO 27001, PCI DSS.
-
-Лицензия намеренно не выбрана: решение должен принять владелец проекта перед
-публичной публикацией.

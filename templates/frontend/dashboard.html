@@ -8,7 +8,7 @@
 <div class="app-shell">
     <aside class="sidebar">
         <div class="sidebar-brand"><span>SF</span><strong>SecFlow</strong></div>
-        <nav class="sidebar-nav" aria-label="Основная навигация">
+        <nav class="sidebar-nav" aria-label="Main navigation">
             <button class="nav-item active" type="button" data-section="dashboard">Dashboard</button>
             <button class="nav-item" type="button" data-section="assets">Assets</button>
             <button class="nav-item" type="button" data-section="scans">Scans</button>
@@ -23,8 +23,8 @@
     <div class="workspace">
         <header class="topbar">
             <div>
-                <p class="eyebrow">Текущий пользователь</p>
-                <strong id="current-user">Загрузка…</strong>
+                <p class="eyebrow">Current user</p>
+                <strong id="current-user">Loading…</strong>
             </div>
             <div class="context-controls">
                 <label for="organization-select">Organization</label>
@@ -53,15 +53,15 @@
                     <article class="summary-card"><span>Unread</span><strong id="summary-unread">—</strong></article>
                 </div>
                 <div class="dashboard-columns">
-                    <article class="panel"><h2>Последние Scans</h2><div id="latest-scans" class="compact-list"></div></article>
-                    <article class="panel"><h2>Последние Findings</h2><div id="latest-findings" class="compact-list"></div></article>
+                    <article class="panel"><h2>Recent scans</h2><div id="latest-scans" class="compact-list"></div></article>
+                    <article class="panel"><h2>Recent findings</h2><div id="latest-findings" class="compact-list"></div></article>
                 </div>
             </section>
 
             <section id="section-assets" class="content-section" aria-labelledby="assets-heading" hidden>
                 <div class="section-heading"><div><p class="eyebrow">Inventory</p><h1 id="assets-heading">Assets</h1></div></div>
                 <article class="panel form-panel">
-                    <h2>Создать Asset</h2>
+                    <h2>Create asset</h2>
                     <form id="asset-form" class="form-grid">
                         <label>Name<input name="name" maxlength="255" required></label>
                         <label>Asset type<select name="asset_type" required>
@@ -78,7 +78,7 @@
                         </select></label>
                         <label class="checkbox-label"><input name="internet_exposed" type="checkbox"> Internet exposed</label>
                         <label class="span-full">Description<textarea name="description" rows="2"></textarea></label>
-                        <div class="span-full"><button class="button button-primary" type="submit">Создать Asset</button></div>
+                        <div class="span-full"><button class="button button-primary" type="submit">Create asset</button></div>
                     </form>
                 </article>
                 <article class="panel table-panel"><div class="table-scroll"><table>
@@ -90,7 +90,7 @@
             <section id="section-scans" class="content-section" aria-labelledby="scans-heading" hidden>
                 <div class="section-heading"><div><p class="eyebrow">Import pipeline</p><h1 id="scans-heading">Scans</h1></div></div>
                 <article class="panel form-panel">
-                    <h2>Загрузить JSON Scan</h2>
+                    <h2>Upload JSON scan</h2>
                     <form id="scan-form" class="upload-form">
                         <input id="scan-file" name="file" type="file" accept="application/json,.json" required>
                         <button class="button button-primary" type="submit">Upload</button>
@@ -106,18 +106,18 @@
             <section id="section-findings" class="content-section" aria-labelledby="findings-heading" hidden>
                 <div class="section-heading"><div><p class="eyebrow">Vulnerability workflow</p><h1 id="findings-heading">Findings</h1></div></div>
                 <div class="filter-bar">
-                    <label>Severity<select id="finding-severity-filter"><option value="">Все</option>
+                    <label>Severity<select id="finding-severity-filter"><option value="">All</option>
                         <option>CRITICAL</option><option>HIGH</option><option>MEDIUM</option><option>LOW</option><option>INFO</option>
                     </select></label>
-                    <label>Status<select id="finding-status-filter"><option value="">Все</option>
-                        <option value="NEW">Новая</option><option value="CONFIRMED">Подтверждена</option>
-                        <option value="ASSIGNED">Назначена</option><option value="IN_PROGRESS">В работе</option>
-                        <option value="FIXED">Исправлена</option><option value="VERIFICATION">На проверке</option>
-                        <option value="FALSE_POSITIVE">Ложное срабатывание</option>
-                        <option value="ACCEPTED_RISK">Принятый риск</option><option value="CLOSED">Закрыта</option>
-                        <option value="REOPENED">Переоткрыта</option>
+                    <label>Status<select id="finding-status-filter"><option value="">All</option>
+                        <option value="NEW">New</option><option value="CONFIRMED">Confirmed</option>
+                        <option value="ASSIGNED">Assigned</option><option value="IN_PROGRESS">In progress</option>
+                        <option value="FIXED">Fixed</option><option value="VERIFICATION">Verification</option>
+                        <option value="FALSE_POSITIVE">False positive</option>
+                        <option value="ACCEPTED_RISK">Accepted risk</option><option value="CLOSED">Closed</option>
+                        <option value="REOPENED">Reopened</option>
                     </select></label>
-                    <label>Search<input id="finding-search" type="search" placeholder="Поиск по title"></label>
+                    <label>Search<input id="finding-search" type="search" placeholder="Search by title"></label>
                 </div>
                 <article class="panel table-panel"><div class="table-scroll"><table>
                     <thead><tr><th>Title</th><th>Severity</th><th>Status</th><th>Asset</th><th>Assigned</th><th>Due</th><th>Detected</th><th>Version</th></tr></thead>
@@ -128,7 +128,7 @@
             <section id="section-notifications" class="content-section" aria-labelledby="notifications-heading" hidden>
                 <div class="section-heading"><div><p class="eyebrow">Inbox</p><h1 id="notifications-heading">Notifications</h1></div>
                     <button id="notifications-read-all" class="button button-secondary" type="button">Mark all as read</button></div>
-                <label class="checkbox-label filter-checkbox"><input id="notifications-unread-only" type="checkbox"> Только непрочитанные</label>
+                <label class="checkbox-label filter-checkbox"><input id="notifications-unread-only" type="checkbox"> Unread only</label>
                 <article class="panel table-panel"><div class="table-scroll"><table>
                     <thead><tr><th>Type</th><th>Title</th><th>Message</th><th>Created</th><th>Status</th><th></th></tr></thead>
                     <tbody id="notifications-table"></tbody>
@@ -157,30 +157,30 @@
 <div id="panel-backdrop" class="panel-backdrop" hidden></div>
 <aside id="finding-panel" class="finding-panel" aria-labelledby="finding-panel-title" hidden>
     <header class="finding-panel-header"><div><p class="eyebrow">Finding detail</p><h2 id="finding-panel-title">Finding</h2></div>
-        <button id="finding-panel-close" class="icon-button" type="button" aria-label="Закрыть">×</button></header>
+        <button id="finding-panel-close" class="icon-button" type="button" aria-label="Close">×</button></header>
     <div id="finding-panel-error" class="alert alert-error" role="alert" hidden></div>
     <div id="finding-detail" class="finding-detail"></div>
 
-    <details open><summary>Изменить статус</summary><form id="transition-form" class="stack-form">
-        <label>Следующее действие<select name="status" required>
-            <option value="">Выберите следующий статус</option>
+    <details open><summary>Change status</summary><form id="transition-form" class="stack-form">
+        <label>Next action<select name="status" required>
+            <option value="">Select the next status</option>
         </select></label>
-        <p id="transition-helper" class="form-helper">Доступные действия загружаются с backend.</p>
+        <p id="transition-helper" class="form-helper">Available actions are loaded from the backend.</p>
         <div id="transition-resolution-field" class="conditional-field" hidden>
-            <label>Причина решения<textarea name="resolution_reason" rows="2"></textarea></label>
+            <label>Resolution reason<textarea name="resolution_reason" rows="2"></textarea></label>
         </div>
         <div id="transition-risk-expiry-field" class="conditional-field" hidden>
-            <label>Риск принят до<input name="accepted_risk_expires_at" type="datetime-local"></label>
+            <label>Risk accepted until<input name="accepted_risk_expires_at" type="datetime-local"></label>
         </div>
-        <label>Комментарий<textarea name="comment" rows="2"></textarea></label>
-        <button id="transition-submit" class="button button-primary" type="submit" disabled>Применить переход</button>
+        <label>Comment<textarea name="comment" rows="2"></textarea></label>
+        <button id="transition-submit" class="button button-primary" type="submit" disabled>Apply transition</button>
     </form></details>
 
     <details><summary>Assignment and deadline</summary>
         <form id="assignment-form" class="stack-form"><label>Assignee<select name="assigned_to_id" required></select></label>
             <button class="button button-primary" type="submit">Assign</button></form>
         <form id="deadline-form" class="stack-form"><label>Due at<input name="due_at" type="datetime-local"></label>
-            <label class="checkbox-label"><input name="clear_deadline" type="checkbox"> Очистить deadline</label>
+            <label class="checkbox-label"><input name="clear_deadline" type="checkbox"> Clear deadline</label>
             <button class="button button-secondary" type="submit">Update deadline</button></form>
     </details>
 

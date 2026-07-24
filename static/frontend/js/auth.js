@@ -14,7 +14,7 @@ const label = document.getElementById("login-label");
 function setLoading(loading) {
     submitButton.disabled = loading;
     loadingIndicator.hidden = !loading;
-    label.textContent = loading ? "Вход…" : "Войти";
+    label.textContent = loading ? "Signing in…" : "Sign in";
 }
 
 function showError(message) {
@@ -38,7 +38,7 @@ form.addEventListener("submit", async (event) => {
         window.location.replace("/app/");
     } catch (error) {
         clearTokens();
-        showError(error.message || "Не удалось выполнить вход.");
+        showError(error.message || "Could not sign in.");
         passwordInput.focus();
     } finally {
         setLoading(false);

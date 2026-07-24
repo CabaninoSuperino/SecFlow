@@ -59,7 +59,11 @@ def test_finding_detail_contains_synchronized_transition_controls(client):
         'tasks-list',
     ):
         assert f'id="{element_id}"' in dashboard
-    assert 'Выберите следующий статус' in dashboard
+    assert 'Select the next status' in dashboard
+    assert 'Change status' in dashboard
+    assert 'Assignment and deadline' in dashboard
+    assert 'Comments' in dashboard
+    assert 'Remediation tasks' in dashboard
     assert 'transition-resolution-field" class="conditional-field" hidden' in dashboard
     assert 'transition-risk-expiry-field" class="conditional-field" hidden' in dashboard
 
@@ -69,15 +73,30 @@ def test_finding_statuses_have_human_labels_and_enum_values(client):
     dashboard_js = frontend_source('static/frontend/js/dashboard.js')
 
     for status, label in (
-        ('NEW', 'Новая'),
-        ('CONFIRMED', 'Подтверждена'),
-        ('IN_PROGRESS', 'В работе'),
-        ('VERIFICATION', 'На проверке'),
-        ('CLOSED', 'Закрыта'),
-        ('FALSE_POSITIVE', 'Ложное срабатывание'),
-        ('ACCEPTED_RISK', 'Принятый риск'),
+        ('NEW', 'New'),
+        ('CONFIRMED', 'Confirmed'),
+        ('ASSIGNED', 'Assigned'),
+        ('IN_PROGRESS', 'In progress'),
+        ('FIXED', 'Fixed'),
+        ('VERIFICATION', 'Verification'),
+        ('CLOSED', 'Closed'),
+        ('FALSE_POSITIVE', 'False positive'),
+        ('ACCEPTED_RISK', 'Accepted risk'),
+        ('REOPENED', 'Reopened'),
     ):
         assert f'value="{status}">{label}' in dashboard
+        assert f'{status}: "{label}"' in dashboard_js
+
+
+def test_remediation_task_statuses_have_english_labels():
+    dashboard_js = frontend_source('static/frontend/js/dashboard.js')
+
+    for status, label in (
+        ('OPEN', 'Open'),
+        ('IN_PROGRESS', 'In progress'),
+        ('DONE', 'Done'),
+        ('CANCELLED', 'Cancelled'),
+    ):
         assert f'{status}: "{label}"' in dashboard_js
 
 
@@ -88,9 +107,21 @@ def test_finding_javascript_refreshes_full_detail_and_handles_conflicts():
     assert 'finding.available_transitions' in dashboard_js
     assert 'select.replaceChildren()' in dashboard_js
     assert 'refreshFindingDetail(findingId)' in dashboard_js
-    assert 'Finding была изменена другим пользователем. Данные обновлены.' in dashboard_js
+    assert 'This finding was changed by another user. The latest data has been loaded.' in dashboard_js
     assert 'reasonInput.required = showReason' in dashboard_js
     assert 'riskInput.required = showRiskExpiry' in dashboard_js
+
+
+def test_frontend_static_ui_is_english_only():
+    source_paths = (
+        *sorted((ROOT / 'templates' / 'frontend').glob('*.html')),
+        *sorted((ROOT / 'static' / 'frontend' / 'js').glob('*.js')),
+        *sorted((ROOT / 'static' / 'frontend' / 'css').glob('*.css')),
+        *sorted((ROOT / 'frontend').glob('*.py')),
+    )
+    sources = [path.read_text(encoding='utf-8') for path in source_paths]
+
+    assert not re.search(r'[А-Яа-яЁё]', '\n'.join(sources))
 
 
 def test_frontend_static_assets_are_collected(settings, tmp_path):

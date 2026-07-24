@@ -14,7 +14,7 @@ export class ApiError extends Error {
 function sameOriginUrl(path) {
     const url = new URL(path, window.location.origin);
     if (url.origin !== window.location.origin) {
-        throw new ApiError("Разрешены только same-origin API запросы.");
+        throw new ApiError("Only same-origin API requests are allowed.");
     }
     return url;
 }
@@ -26,13 +26,13 @@ function responseMessage(payload, fallback) {
 
     const messages = [];
     const fieldLabels = {
-        resolution_reason: "Причина решения",
-        accepted_risk_expires_at: "Дата принятия риска",
-        status: "Статус",
-        version: "Версия",
-        assigned_to_id: "Исполнитель",
-        due_at: "Срок",
-        body: "Комментарий",
+        resolution_reason: "Resolution reason",
+        accepted_risk_expires_at: "Risk acceptance expiration",
+        status: "Status",
+        version: "Version",
+        assigned_to_id: "Assignee",
+        due_at: "Due date",
+        body: "Comment",
     };
     const collect = (value, path = "") => {
         if (typeof value === "string") {
@@ -69,7 +69,7 @@ export function getRefreshToken() {
 
 export function storeTokens(tokens) {
     if (!tokens || !tokens.access || !tokens.refresh) {
-        throw new ApiError("JWT endpoint вернул неполный ответ.");
+        throw new ApiError("The JWT endpoint returned an incomplete response.");
     }
     sessionStorage.setItem(ACCESS_KEY, tokens.access);
     sessionStorage.setItem(REFRESH_KEY, tokens.refresh);
@@ -125,7 +125,7 @@ export async function apiRequest(path, options = {}, allowRefresh = true) {
     const access = getAccessToken();
     if (!access) {
         redirectToLogin();
-        throw new ApiError("Требуется вход.", 401);
+        throw new ApiError("Authentication is required.", 401);
     }
 
     const headers = new Headers(options.headers || {});
@@ -142,7 +142,7 @@ export async function apiRequest(path, options = {}, allowRefresh = true) {
             headers,
         });
     } catch (_error) {
-        throw new ApiError("API недоступен. Проверьте соединение и повторите запрос.");
+        throw new ApiError("The API is unavailable. Check your connection and try again.");
     }
 
     if (response.status === 401 && allowRefresh) {
@@ -153,12 +153,12 @@ export async function apiRequest(path, options = {}, allowRefresh = true) {
     const payload = await parseResponse(response);
     if (!response.ok) {
         const fallback = {
-            400: "Запрос содержит некорректные данные.",
-            401: "Сессия истекла. Выполните вход снова.",
-            403: "Недостаточно прав для этого действия.",
-            404: "Запрошенный объект не найден.",
-            409: "Данные были изменены другим запросом. Информация обновлена.",
-        }[response.status] || `API вернул HTTP ${response.status}.`;
+            400: "The request contains invalid data.",
+            401: "Your session has expired. Sign in again.",
+            403: "You do not have permission to perform this action.",
+            404: "The requested resource was not found.",
+            409: "The data was changed by another request. The latest information has been loaded.",
+        }[response.status] || `The API returned HTTP ${response.status}.`;
         throw new ApiError(responseMessage(payload, fallback), response.status, payload);
     }
     return payload;
@@ -174,11 +174,11 @@ export async function authenticate(username, password) {
             body: JSON.stringify({ username, password }),
         });
     } catch (_error) {
-        throw new ApiError("Не удалось подключиться к SecFlow API.");
+        throw new ApiError("Could not connect to the SecFlow API.");
     }
     const payload = await parseResponse(response);
     if (!response.ok) {
-        throw new ApiError(responseMessage(payload, "Неверный username или password."), response.status, payload);
+        throw new ApiError(responseMessage(payload, "Incorrect username or password."), response.status, payload);
     }
     storeTokens(payload);
     return payload;
